@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { run } from './wasi.mjs';
+import { createReactor, run } from './wasi.mjs';
 
 assert.deepEqual(run('<?= PHP_VERSION ?> Total ✓ <?= 6*7 ?>'),
   {status: 0, stdout: '8.6.1 Total ✓ 42', stderr: ''});
@@ -13,6 +13,101 @@ for (const length of [127, 128, 16383, 16384, 2097152]) {
   const source = '<?= 42 ?>'.padStart(length - 2, ' ');
   assert.equal(run(source).stdout, source.slice(0, -9) + '42');
 }
-console.log('PHP WASI smoke tests passed');
 assert.equal(run('<?php exit(42);').status, 256 + 42);
 assert.equal(run('<?php exit;').status, 0);
+
+const ok = (stdout = '') => ({status: 0, stdout, stderr: ''});
+
+assert.deepEqual(run('<?php $x = 41; echo $x; ?>'), ok('41'));
+assert.deepEqual(run('<?= isset($x) ? "leak" : "fresh" ?>'), ok('fresh'));
+assert.deepEqual(run('<?php register_shutdown_function(function(){echo "done";}); echo "a"; exit;'), ok('adone'));
+
+{
+  const a = createReactor();
+  const b = createReactor();
+  const h = a.init();
+  const other = b.init();
+  assert.notEqual(h, 0n);
+  assert.notEqual(other, 0n);
+  assert.equal(a.init(), 0n);
+  assert.equal(a.eval(h + 1n, 'exit;').status, 1);
+  assert.equal(a.close(h + 1n).status, 1);
+  assert.deepEqual(a.eval(h, `
+    $x = 41;
+    function inc($n) { return $n + 1; }
+    echo inc($x);
+  `), ok('42'));
+  const inspect = 'echo json_encode([isset($x), function_exists("inc")]);';
+  assert.deepEqual(a.eval(h, inspect), ok('[true,true]'));
+  assert.deepEqual(b.eval(other, inspect), ok('[false,false]'));
+  assert.deepEqual(b.close(other), ok());
+
+  assert.deepEqual(a.eval(h, `
+    class Counter { public int $value = 0; }
+    $counter = new Counter();
+    register_shutdown_function(function () { echo "done"; });
+    ob_start();
+    echo ++$counter->value;
+  `), ok('1'));
+  assert.deepEqual(a.eval(h, 'echo ++$counter->value;'), ok('2'));
+  const error = a.eval(h, 'echo ;');
+  assert.equal(error.status, 2);
+  assert.match(error.stderr, /Parse error/);
+  assert.equal(error.stdout, '');
+  assert.deepEqual(a.eval(h, 'try { throw new Exception(); } catch (Exception $e) { echo inc($x); }'), ok('42'));
+  assert.match(a.eval(h, 'trigger_error("test warning", E_USER_WARNING);').stderr, /test warning/);
+  assert.deepEqual(a.eval(h, 'echo $counter->value;'), ok('2'));
+  for (let i = 0; i < 3; ++i) {
+    const out = a.eval(h, 'echo str_repeat("x", 3 << 20);');
+    assert.equal(out.status, 0);
+    assert.equal(out.stdout.length, 3 << 20);
+  }
+  assert.deepEqual(a.close(h), ok('done'));
+  assert.equal(a.eval(h, 'echo 1;').status, 1);
+  const next = a.init();
+  assert.notEqual(next, h);
+  assert.equal(a.close(h).status, 1);
+  assert.deepEqual(a.eval(next, inspect), ok('[false,false]'));
+  assert.deepEqual(a.close(next), ok());
+}
+
+for (const [code, status] of [
+  ['throw new Exception("uncaught");', 4],
+  ['function dup() {} function dup() {}', 4],
+  ['echo str_repeat("x", 8388609);', 3],
+  ['exit;', 256], ['exit(42);', 298],
+]) {
+  const php = createReactor();
+  const h = php.init();
+  const result = php.eval(h, code);
+  assert.equal(result.status, status, code);
+  if (status === 4) assert.match(result.stderr, /Fatal error/);
+  assert.equal(php.eval(h, 'echo 1;').status, 1);
+  assert.equal(php.init(), 0n);
+}
+
+// Probe a memory-only continuation in a new, initialized instance of the
+// same build. No handles to external resources are live at the boundary.
+{
+  const original = createReactor();
+  const h = original.init();
+  assert.deepEqual(original.eval(h, `
+    class Box { public $value = 41; }
+    function inc($box) { return ++$box->value; }
+    $box = new Box;
+    $data = str_repeat('z', 12 << 20);
+  `), ok());
+  const saved = new Uint8Array(original.memory.buffer).slice();
+  const restored = createReactor();
+  const pages = (saved.length - restored.memory.buffer.byteLength) / 65536;
+  assert.ok(pages > 0);
+  restored.memory.grow(pages);
+  new Uint8Array(restored.memory.buffer).set(saved);
+  assert.deepEqual(restored.eval(h, 'echo inc($box), ":", strlen($data), $data[-1];'), ok('42:12582912z'));
+  assert.deepEqual(restored.eval(h, 'echo inc($box);'), ok('43'));
+  assert.deepEqual(original.eval(h, 'echo $box->value;'), ok('41'));
+  assert.deepEqual(restored.close(h), ok());
+  assert.deepEqual(original.close(h), ok());
+}
+
+console.log('PHP WASI document, session and memory restore tests passed');

@@ -27,40 +27,92 @@ static void diagnostic(const char *message, int level) {
     errors[logged++] = '\n';
 }
 
-// Each module executes exactly one request. Return status and stdout length
-// as little-endian words followed by binary stdout and diagnostic bytes.
-const char *php_execute_document(const char *source, unsigned *size) {
-    char name[] = "php";
-    char *argv[] = {name, NULL};
-    volatile int status = 1;
-    php_embed_module.ub_write = capture;
-    php_embed_module.log_message = diagnostic;
-    php_embed_module.php_ini_ignore = 1;
-    if (getenv("GPHP_CLI")) php_embed_module.name = "cli";
-    if (php_embed_init(1, argv) == SUCCESS) {
-        PG(log_errors) = 1;
-        PG(display_errors) = 0;
-        zend_first_try {
-            status = zend_eval_string(source, NULL, "php-wasm") == SUCCESS ? 0 : 2;
-            if (EG(exception)) {
-                if (zend_is_unwind_exit(EG(exception))) {
-                    unsigned code = EG(exit_status) & 255;
-                    status = code ? 256 + code : 0;
-                    zend_clear_exception();
-                } else {
-                    zend_exception_error(EG(exception), E_ERROR);
-                    status = 2;
-                }
-            }
-        } zend_catch {
-            status = 2;
-        } zend_end_try();
-        php_embed_shutdown();
-    }
-    uint32_t result = overflow ? 3 : status;
-    memcpy(buffer, &result, 4);
+// The Embed SAPI keeps argv for the entire request, across reactor calls.
+static char name[] = "php";
+static char *argv[] = {name, NULL};
+static uint64_t active, generation;
+static int retired;
+
+static void reset_output(void) {
+    written = logged = overflow = 0;
+}
+
+static const char *response(uint32_t status, unsigned *size) {
+    if (overflow) status = 3;
+    memcpy(buffer, &status, 4);
     memcpy(buffer + 4, &written, 4);
     memcpy(buffer + 8 + written, errors, logged);
     *size = 8 + written + logged;
     return buffer;
+}
+
+static int start_request(void) {
+    php_embed_module.ub_write = capture;
+    php_embed_module.log_message = diagnostic;
+    php_embed_module.php_ini_ignore = 1;
+    if (getenv("GPHP_CLI")) php_embed_module.name = "cli";
+    if (php_embed_init(1, argv) != SUCCESS) return 0;
+    PG(log_errors) = 1;
+    PG(display_errors) = 0;
+    return 1;
+}
+
+static unsigned evaluate(const char *source) {
+    volatile unsigned status = 0;
+    zend_first_try {
+        if (zend_eval_string(source, NULL, "php-wasm") != SUCCESS) status = 2;
+        if (EG(exception)) {
+            if (zend_is_unwind_exit(EG(exception))) {
+                unsigned code = EG(exit_status) & 255;
+                status = 256 + code;
+                zend_clear_exception();
+            } else {
+                // A syntax error never started execution. Report it and
+                // clear the exception without terminating the request.
+                int syntax = status == 2 && EG(exception)->ce == zend_ce_parse_error;
+                status = syntax ? 2 : 4;
+                zend_exception_error(EG(exception), E_ERROR);
+            }
+        }
+        // Flush user-created ob_start() layers into this cell only.
+        php_output_end_all();
+    } zend_catch {
+        status = 4;
+    } zend_end_try();
+    return status;
+}
+
+uint64_t php_wasm_new(void) {
+    if (active || retired) return 0;
+    reset_output();
+    if (!start_request()) return 0;
+    active = ++generation;
+    return active;
+}
+
+const char *php_wasm_eval(uint64_t h, const char *source, unsigned *size) {
+    reset_output();
+    if (!active || active != h) return response(1, size);
+    unsigned status = evaluate(source);
+    if (!overflow && status >= 256) {
+        // exit() ends the request, including registered shutdown functions.
+        active = 0;
+        retired = 1;
+        php_embed_shutdown();
+    } else if (overflow || status == 4) {
+        // A bailout can leave the engine partially unwound. Do not reenter
+        // it. The host releases the whole instance on terminal results.
+        active = 0;
+        retired = 1;
+    }
+    return response(status, size);
+}
+
+const char *php_wasm_close(uint64_t h, unsigned *size) {
+    reset_output();
+    if (!active || active != h) return response(1, size);
+    active = 0;
+    php_embed_shutdown();
+    if (overflow) retired = 1;
+    return response(0, size);
 }

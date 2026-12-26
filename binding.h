@@ -1,3 +1,7 @@
 #pragma once
+#include <cstdint>
 #include <string>
-std::string php_run(const char *source);
+
+uint64_t php_new();
+std::string php_eval(uint64_t h, const char *source);
+std::string php_close(uint64_t h);

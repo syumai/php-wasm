@@ -1,8 +1,23 @@
 #include "binding.h"
-extern "C" const char *php_execute_document(const char *, unsigned *);
-std::string php_run(const char *source) {
+
+extern "C" {
+uint64_t php_wasm_new(void);
+const char *php_wasm_eval(uint64_t, const char *, unsigned *);
+const char *php_wasm_close(uint64_t, unsigned *);
+}
+
+uint64_t php_new() { return php_wasm_new(); }
+
+std::string php_eval(uint64_t h, const char *source) {
     unsigned size = 0;
-    const char *data = php_execute_document(source, &size);
+    const char *data = php_wasm_eval(h, source, &size);
     return std::string(data, size);
 }
+
+std::string php_close(uint64_t h) {
+    unsigned size = 0;
+    const char *data = php_wasm_close(h, &size);
+    return std::string(data, size);
+}
+
 #include "compat/unsupported.inc"

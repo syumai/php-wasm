@@ -8,12 +8,30 @@ import "wasmify/options.proto";
 
 option (wasmify.wasm2go_package) = "github.com/syumai/go-php/internal/internal/wasm2go";
 
-message PhpRunRequest {
-  string source = 1;
+message PhpCloseRequest {
+  uint64 h = 1;
 }
 
-message PhpRunResponse {
+message PhpCloseResponse {
   string result = 1;
+  string error = 15;
+}
+
+message PhpEvalRequest {
+  uint64 h = 1;
+  string source = 2;
+}
+
+message PhpEvalResponse {
+  string result = 1;
+  string error = 15;
+}
+
+message PhpNewRequest {
+}
+
+message PhpNewResponse {
+  uint64 result = 1;
   string error = 15;
 }
 
@@ -22,8 +40,14 @@ message Empty {}
 service Php {
   option (wasmify.wasm_service_id) = 0;
   option (wasmify.wasm_service_source_file) = "binding.h";
-  rpc PhpRun(PhpRunRequest) returns (PhpRunResponse) {
+  rpc PhpClose(PhpCloseRequest) returns (PhpCloseResponse) {
     option (wasmify.wasm_method_id) = 0;
+  }
+  rpc PhpEval(PhpEvalRequest) returns (PhpEvalResponse) {
+    option (wasmify.wasm_method_id) = 1;
+  }
+  rpc PhpNew(PhpNewRequest) returns (PhpNewResponse) {
+    option (wasmify.wasm_method_id) = 2;
   }
 }
 

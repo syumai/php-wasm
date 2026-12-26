@@ -5,11 +5,13 @@
 `wasm32-wasip1` and generates the [wasm2go](https://github.com/goccy/wasm2go)
 bindings used by [go-php](https://github.com/syumai/go-php).
 
+See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API and migration instructions.
+
 ## Outputs
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,181,009 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,181,797 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -24,7 +26,7 @@ The generated Go packages are published in go-php.
 | --- | --- |
 | `source.sh`, `tools.sh` | Pin PHP, Wasmify v0.8.0 and the build tools |
 | `wasmify.json`, `buf*.yaml` | Configure the build, service generation and Go backend |
-| `binding.h`, `binding.cc`, `document.c` | Initialize PHP, run a document and capture output |
+| `binding.h`, `binding.cc`, `document.c` | Manage PHP requests, evaluate snippets and capture output |
 | `configure.sh`, `prepare.sh`, `Wasi.mk`, `patch_*.py`, `compat/` | Adapt the PHP build and platform calls to WASI |
 | `generator.sh`, `fallback.patch`, `pack.py`, `image.go.in` | Prepare wasm2go v0.9.1 and package the generated code |
 
@@ -67,19 +69,91 @@ builds separate from the public Go API. A small embedding interface defines the 
    the C++ bridge from binding.h.
 4. `wasmify wasm-build --optimize` recompiles PHP and the bridge with WASI SDK,
    links the reactor and runs Binaryen. wasi-test.mjs rejects non-WASI imports
-   and calls the generated w_0_0 export directly.
+   and exercises the three generated service exports.
 5. `buf generate` runs protoc-gen-wasmify-go with runtime=wasm2go.
    WASM2GO_STEP_BUDGET=1 enables interruption. build/internal/php.go contains
    the service binding. build/internal/internal/wasm2go contains code and initial data.
 
-Use each instance for one request. The reactor has no CLI _start export.
-See wasi-test.mjs for a complete example. The response from document.c contains
-two little-endian 32-bit words (status and stdout length), followed by stdout and
-diagnostics. Status 0 means success, 1 means startup failed, 2 means PHP
-failed and 3 means the output limit was exceeded. An explicit nonzero
-`exit(n)` returns 256 plus the low eight bits of the exit code. Set the
-WASI environment variable `GPHP_CLI=1` to use the CLI SAPI name and
-standard streams for file-based applications.
+## Stateful PHP evaluation
+
+The WASI reactor follows the handle lifecycle in
+[perl-wasm](https://github.com/goccy/perl-wasm/blob/a8a77be9f72c/perl.cc#L2304)
+and [python-wasm](https://github.com/goccy/python-wasm/blob/f6b10c6adc09/py.cc#L1020).
+One instance supports one active PHP request. Evaluate snippets sequentially
+without PHP opening tags. A cell shares top-level variables, functions, classes
+and objects with later cells. Earlier source is never replayed.
+
+Run this example from the repository root with Node.js.
+
+```js
+import { createReactor } from './wasi.mjs';
+
+const php = createReactor();
+const h = php.init();
+if (!h) throw new Error('PHP startup failed');
+console.log(php.eval(h, '$x = 41; function inc($n) { return $n + 1; } echo inc($x);'));
+// { status: 0, stdout: '42', stderr: '' }
+console.log(php.eval(h, 'echo json_encode([isset($x), function_exists("inc")]);'));
+// { status: 0, stdout: '[true,true]', stderr: '' }
+console.log(php.close(h)); // Includes output from PHP shutdown functions.
+```
+
+For independent documents with opening tags, the JavaScript helper
+`run(source)` creates a fresh instance and uses the same lifecycle. The
+browser build has a separate API.
+
+### WASI service migration
+
+**Breaking change for raw Wasm consumers.** The old php_run RPC has been
+removed. Update the module and [service definitions](proto/php.proto)
+together. In particular, w_0_0 now closes a handle. Initialize WASI and call
+wasm_init once per instance. There is no CLI _start export.
+
+| Method | Export | Request fields | Result field 1 |
+| --- | --- | --- | --- |
+| php_new | w_0_2 | empty | uint64 handle, zero on failure or if already active |
+| php_eval | w_0_1 | 1 = uint64 handle, 2 = string source | output frame |
+| php_close | w_0_0 | 1 = uint64 handle | output frame |
+
+Treat the result string as binary before decoding. The frame starts with
+two little-endian uint32 values (status and stdout byte length), followed by
+stdout and the remaining diagnostic bytes. The [Node adapter](wasi.mjs)
+copies the reply, frees both Wasmify buffers and decodes text as UTF-8.
+Source must be NUL-free. Each evaluation resets captured output and ends PHP
+output buffers opened by that cell. A caught exception behaves normally.
+
+| Status | Meaning | Next step |
+| --- | --- | --- |
+| 0 | Success | Continue after eval, or start a new request after close |
+| 1 | Invalid or stale handle | Check the handle and instance |
+| 2 | Syntax error | Correct the code and continue |
+| 3 | Combined output exceeded 8 MiB | Discard the instance |
+| 4 | Uncaught exception or fatal error | Discard the instance |
+| 256–511 | exit(n), including exit(0) | Read the low eight bits and discard the instance |
+
+Close a live handle when finished. An explicit exit runs shutdown functions
+before returning. A fatal bailout, overflow or Wasm trap can leave partial
+state. Drop the instance and its host resources without calling PHP again.
+Use separate instances for independent users. The WASI variable GPHP_CLI=1
+selects the CLI SAPI name and standard streams for file-based applications.
+
+### Resuming from linear memory
+
+The [restore test](wasi-test.mjs) copies the complete memory of an idle
+session after eval has returned and the transport buffers have been freed.
+It initializes a new instance of the **same binary**, grows memory to the
+saved page count and restores the bytes. The original handle works without
+calling php_new again. The test resumes a function, a mutable object and a
+12 MiB string, then verifies that both copies evolve independently.
+
+This result is specific to the tested build and memory-only state. It has
+one mutable i32 global (the stack pointer), which starts at the same value
+in a fresh instance at this call boundary. A memory copy excludes Wasm
+globals, tables, the execution stack, open file descriptors, stream offsets,
+host callbacks and other WASI resources. Recreate compatible host state or
+reject sessions that depend on those resources. Never resume mid-call or
+across different builds. Snapshots contain raw request data and must be
+kept private and trusted.
 
 This experimental build omits fibers, OPcache, dynamic extensions,
 networking and subprocesses.

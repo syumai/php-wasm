@@ -41,7 +41,9 @@
     "Wasm2GoImportPath": "github.com/syumai/go-php/internal/internal/wasm2go",
     "StackSize": 8388608,
     "ExportFunctions": [
-      "php_run"
+      "php_new",
+      "php_eval",
+      "php_close"
     ]
   },
   "wasm_build": {

@@ -5,8 +5,8 @@ import { run } from './php.mjs';
 
 const wasm = readFileSync(new URL('./php.wasm', import.meta.url));
 test('mixed HTML and PHP', async () => {
-  assert.deepEqual(await run('結果 <?= 6 * 7 ?>', wasm),
-    { status: 0, stdout: '結果 42', stderr: '' });
+  assert.deepEqual(await run('Result ✓ <?= 6 * 7 ?>', wasm),
+    { status: 0, stdout: 'Result ✓ 42', stderr: '' });
 });
 test('syntax error', async () => {
   const result = await run('<?php echo ;', wasm);

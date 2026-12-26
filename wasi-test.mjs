@@ -29,8 +29,8 @@ function run(source) {
   return { status, stdout: bytes.toString('utf8', pos + 8, pos + 8 + n),
     stderr: bytes.toString('utf8', pos + 8 + n) };
 }
-assert.deepEqual(run('<?= PHP_VERSION ?> 合計 <?= 6*7 ?>'),
-  {status: 0, stdout: '8.5.0 合計 42', stderr: ''});
+assert.deepEqual(run('<?= PHP_VERSION ?> Total ✓ <?= 6*7 ?>'),
+  {status: 0, stdout: '8.5.0 Total ✓ 42', stderr: ''});
 assert.match(run('<?php echo ;').stderr, /Parse error/);
 assert.match(run('<?php throw new Exception("oops");').stderr, /oops/);
 assert.equal(run('<?php echo strlen(random_bytes(32));').stdout, '32');

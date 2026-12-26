@@ -11,7 +11,7 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (7,745,756 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (8,106,938 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -158,8 +158,16 @@ kept private and trusted.
 The WASI build includes ext/filter for request validation. PHP temporary files
 in a writable guest directory use exclusive creation with PHP's random prefix.
 The WASI build includes filter, mbstring (without mbregex), sessions, Phar,
-zlib, DOM, SimpleXML, XML, XMLReader and XMLWriter. The build scripts fetch
-and verify libxml2 2.15.4 and zlib 1.4 and compile both with the WASI SDK.
+zlib, DOM, SimpleXML, XML, XMLReader, XMLWriter, BCMath and GD. GD includes
+PNG support. The build scripts fetch and verify libxml2 2.15.4, zlib 1.4
+and libpng 1.6.59 and compile them with the WASI SDK. DNS record constants
+are available for offline processing. DNS lookups are unavailable.
+
+An HTTP host can call `gphp_request_body($bytes)` once before executing the
+application to populate `php://input`. This helper returns false if the stream
+already exists. Standard PHP streams borrow the WASI descriptors so closing
+a wrapper leaves the original descriptor available to the host.
+
 The WASI implementation of getrusage exposes the emulated user and system
 time fields only. Use host measurements for CPU profiling.
 
@@ -253,5 +261,4 @@ console.log((await run('Total <?= 6 * 7 ?>')).stdout);
 ## License
 
 This product includes PHP software, freely available from https://www.php.net/.
-See LICENSE.php, LICENSE.wasmify, LICENSE.playground, LICENSE.libxml2,
-LICENSE.libmbfl and LICENSE.zlib.
+See NOTICE.php.txt and the LICENSE.* files for third-party notices.

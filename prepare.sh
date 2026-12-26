@@ -66,3 +66,31 @@ echo 'void syslog(int, const char *, ...);' >> main/php_config.h
 sed -i.bak '/context->stack = zend_fiber_stack_allocate(stack_size);/i\
     zend_error_noreturn(E_ERROR, "Fibers are not supported in this build");
 ' Zend/zend_fibers.c
+# WASI preview 1 has no dup. Give each PHP stream its own state and keep
+# the host's standard descriptors open until the instance is released.
+python3 - <<'PY'
+from pathlib import Path
+p = Path("ext/standard/php_fopen_wrapper.c")
+s = p.read_text()
+i = s.index('if (!strcasecmp(path, "stdin"))')
+for channel in ("STDIN", "STDOUT", "STDERR"):
+    i = s.index('if (!strcmp(sapi_module.name, "cli"))', i)
+    j = s.index("#ifdef PHP_WIN32", i)
+    s = s[:i] + f"""fd = {channel}_FILENO;
+""" + s[j:]
+s = s.replace('if (zend_fstat(fd, &st) == 0', 'if (fd > STDERR_FILENO && zend_fstat(fd, &st) == 0')
+s = s.replace('if (stream == NULL) {\n\t\t\tclose(fd);', '''if (fd >= 0 && fd <= STDERR_FILENO) {
+            if (stream) stream->flags |= PHP_STREAM_FLAG_NO_CLOSE;
+        } else if (stream == NULL) {
+            close(fd);''')
+assert 'PHP_STREAM_FLAG_NO_CLOSE' in s
+p.write_text(s)
+PY
+cp -f "$(go env GOMODCACHE)/github.com/goccy/wasmify@v0.8.0/internal/wasmbuild/shims/include/syslog.h" syslog.h
+# DNS record type constants are useful for parsing records offline. Keep
+# the lookup functions disabled since WASI has no resolver.
+sed -i.bak '/^#if defined(PHP_WIN32) || (defined(HAVE_DNS_SEARCH_FUNC) \&\& defined(HAVE_FULL_DNS_FUNCS))$/s/^#if /#if defined(__wasi__) || /' ext/standard/php_dns.h
+sed -i.bak '/REGISTER_LONG_CONSTANT("CRYPT_SHA512"/,/REGISTER_LONG_CONSTANT("DNS_ALL"/s/^#if /#if defined(__wasi__) || /' ext/standard/basic_functions_arginfo.h
+# GD needs a seekable temporary stream when compressing BMP output.
+sed -i.bak 's/= tmpfile())/= php_wasi_tmpfile())/' ext/gd/libgd/gd_bmp.c
+echo 'extern struct _IO_FILE *php_wasi_tmpfile(void);' >> main/php_config.h

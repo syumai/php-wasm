@@ -46,12 +46,61 @@ static const char *response(uint32_t status, unsigned *size) {
     return buffer;
 }
 
+#ifdef __wasi__
+#include "main/php_memory_streams.h"
+#include "main/php_open_temporary_file.h"
+#include <unistd.h>
+
+FILE *php_wasi_tmpfile(void) {
+    zend_string *path = NULL;
+    FILE *file = php_open_temporary_file(NULL, "gd", &path);
+    if (path) {
+        if (unlink(ZSTR_VAL(path)) && file) {
+            fclose(file);
+            file = NULL;
+        }
+        zend_string_release(path);
+    }
+    return file;
+}
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_request_body, 0, 1, _IS_BOOL, 0)
+    ZEND_ARG_TYPE_INFO(0, body, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+// Populate php://input before the front controller reads it. PHP owns
+// the stream until request shutdown and rewinds it for subsequent opens.
+PHP_FUNCTION(gphp_request_body) {
+    zend_string *body;
+    ZEND_PARSE_PARAMETERS_START(1, 1)
+        Z_PARAM_STR(body)
+    ZEND_PARSE_PARAMETERS_END();
+    if (SG(request_info).request_body) RETURN_FALSE;
+    php_stream *stream = php_stream_temp_create(TEMP_STREAM_DEFAULT, ZSTR_LEN(body) + 1);
+    if (!stream) RETURN_FALSE;
+    if (php_stream_write(stream, ZSTR_VAL(body), ZSTR_LEN(body)) != (ssize_t)ZSTR_LEN(body)) {
+        php_stream_close(stream);
+        RETURN_FALSE;
+    }
+    SG(request_info).request_body = stream;
+    SG(request_info).content_length = ZSTR_LEN(body);
+    RETURN_TRUE;
+}
+static const zend_function_entry request_functions[] = {
+    PHP_FE(gphp_request_body, arginfo_request_body)
+    PHP_FE_END
+};
+#endif
+
 static int start_request(void) {
     php_embed_module.ub_write = capture;
     php_embed_module.log_message = diagnostic;
     php_embed_module.php_ini_ignore = 1;
     if (getenv("GPHP_CLI")) php_embed_module.name = "cli";
     if (php_embed_init(1, argv) != SUCCESS) return 0;
+#ifdef __wasi__
+    if (zend_register_functions(NULL, request_functions, NULL, MODULE_TEMPORARY) != SUCCESS) return 0;
+#endif
     // Embed marks headers sent at startup. Frameworks such as Symfony
     // then skip the status line and all response headers. Our embedding
     // host reads the pending headers before shutdown.

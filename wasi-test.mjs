@@ -115,7 +115,6 @@ for (const [code, status] of [
   assert.deepEqual(original.close(h), ok());
 }
 
-console.log('PHP WASI document, session and memory restore tests passed');
 
 assert.deepEqual(run(`<?php
 $xml = new XMLWriter();
@@ -136,3 +135,18 @@ echo json_encode([
     isset(getrusage()['ru_utime.tv_usec']),
     headers_sent(),
 ]);`), ok('[2,true,1,true,true,true,false]'));
+
+assert.deepEqual(run(`<?php
+$img = imagecreatetruecolor(3, 2);
+imagesetpixel($img, 1, 1, 0x123456);
+ob_start();
+imagepng($img);
+$copy = imagecreatefromstring(ob_get_clean());
+echo json_encode([
+    imagesx($copy), imagesy($copy), imagecolorat($copy, 1, 1),
+    bcadd("98765432101234567890", "1"),
+    DNS_MX, DNS_A,
+    gphp_request_body("raw input"),
+    file_get_contents("php://input"), file_get_contents("php://input")
+]);`), ok('[3,2,1193046,"98765432101234567891",16384,1,true,"raw input","raw input"]'));
+console.log('PHP WASI document, extension, session and memory restore tests passed');

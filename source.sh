@@ -6,12 +6,12 @@ export WASI_SDK_PATH="$root/.wasmify/wasi-sdk"
 export PATH="$root/.wasmify:$WASI_SDK_PATH/bin:$PATH"
 export WASMIFY_NON_INTERACTIVE=1 WASMIFY_NO_POSIX_COMPAT=1 WASMIFY_NO_EMSCRIPTEN_DEFINE=1
 
-archive=.wasmify/php-8.5.0.tar.xz
+archive=.wasmify/php-8.6.1.tar.xz
 if [ ! -f "$archive" ]; then
-    curl -fSL --retry 3 https://www.php.net/distributions/php-8.5.0.tar.xz -o "$archive.tmp"
+    curl -fSL --retry 3 https://www.php.net/distributions/php-8.6.1.tar.xz -o "$archive.tmp"
     mv "$archive.tmp" "$archive"
 fi
-echo "39cb6e4acd679b574d3d3276f148213e935fc25f90403eb84fb1b836a806ef1e  $archive" | shasum -a 256 -c -
+echo "0f10e14e6ba8727db99623ec63f71db63f7057bb64553b6da5b6332673cb95dd  $archive" | shasum -a 256 -c -
 # Wasmify writes phase timestamps, CI scaffolding and generated bridge files.
 # Keep these in a disposable workspace.
 work="$root/.wasmify/source"

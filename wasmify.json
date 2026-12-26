@@ -2,7 +2,7 @@
   "version": "1.0",
   "upstream": {
     "path": "./php-src",
-    "branch": "php-8.5.0"
+    "branch": "php-8.6.1"
   },
   "project": {
     "name": "php",

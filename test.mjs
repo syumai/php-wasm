@@ -16,3 +16,7 @@ test('syntax error', async () => {
 test('invalid wasm rejects', async () => {
   await assert.rejects(run('', new Uint8Array()), WebAssembly.CompileError);
 });
+test('Playground PHP release', async () => {
+  assert.deepEqual(await run('<?= PHP_VERSION ?>', wasm),
+    { status: 0, stdout: '8.6.2-dev', stderr: '' });
+});

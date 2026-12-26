@@ -2,7 +2,8 @@ include Wasi.objects
 CC = clang
 AR = ar
 EXTRA_CFLAGS = -I../compat -ffile-prefix-map=$(CURDIR)=php-src -w
-objects = $(filter-out ext/opcache/%,$(PHP_GLOBAL_OBJS:.lo=.o)) $(PHP_SAPI_OBJS:.lo=.o) document.o
+# PHP 8.6 requires CLI at configure time, but the reactor only needs Embed.
+objects = $(filter-out ext/opcache/%,$(PHP_GLOBAL_OBJS:.lo=.o)) $(filter-out sapi/cli/%,$(PHP_SAPI_OBJS:.lo=.o)) document.o
 libphp.a: $(objects)
 	$(AR) rcs $@ $^
 document.o: document.c

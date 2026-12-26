@@ -1,7 +1,7 @@
 # php-wasm
 
 [Wasmify](https://github.com/goccy/wasmify) project that compiles
-[PHP 8.5.0](https://www.php.net/distributions/php-8.5.0.tar.xz) from C to
+[PHP 8.6.1](https://www.php.net/distributions/php-8.6.1.tar.xz) from C to
 `wasm32-wasip1` and generates the [wasm2go](https://github.com/goccy/wasm2go)
 bindings used by [go-php](https://github.com/syumai/go-php).
 
@@ -9,7 +9,7 @@ bindings used by [go-php](https://github.com/syumai/go-php).
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,062,899 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,180,954 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -25,7 +25,7 @@ The generated Go packages are published in go-php.
 | `source.sh`, `tools.sh` | Pin PHP, Wasmify v0.8.0 and the build tools |
 | `wasmify.json`, `buf*.yaml` | Configure the build, service generation and Go backend |
 | `binding.h`, `binding.cc`, `document.c` | Initialize PHP, run a document and capture output |
-| `configure.sh`, `prepare.sh`, `Wasi.mk`, `compat/` | Adapt the PHP build and platform calls to WASI |
+| `configure.sh`, `prepare.sh`, `Wasi.mk`, `patch_*.py`, `compat/` | Adapt the PHP build and platform calls to WASI |
 | `generator.sh`, `fallback.patch`, `pack.py`, `image.go.in` | Prepare wasm2go v0.9.1 and package the generated code |
 
 ## Building locally
@@ -54,10 +54,14 @@ Following [perl-wasm](https://github.com/goccy/perl-wasm) and
 builds separate from the public Go API. A small embedding interface defines the service.
 
 1. source.sh verifies the archive's SHA-256 digest and extracts it into .wasmify/source.
-   configure.sh configures the PHP Embed SAPI for cross-compilation.
+   configure.sh enables the CLI required by PHP 8.6's Embed configuration.
+   Wasi.mk omits the CLI objects from the reactor.
 2. prepare.sh and Wasi.mk use PHP's object list and per-file flags to run the compiler
    and archiver directly. WASI adaptations include setjmp/longjmp, aligned allocation,
    random_get and explicit handling of unavailable POSIX calls.
+   PHP 8.6 normally compiles partial function applications through the
+   OPcache sources. `patch_partial.py` includes their request-local paths in
+   Zend so `str_repeat(?, 2)` works without shared memory or OPcache.
 3. `wasmify build` and `wasmify generate-build` record compilation and archiving.
    `wasmify parse-headers` and `wasmify gen-proto` generate proto/php.proto and
    the C++ bridge from binding.h.
@@ -95,7 +99,7 @@ networking and subprocesses.
 
 ## Benchmarks
 
-All three hosts run the **same PHP 8.5.0 documents**. The tables show median
+All three hosts run the **same PHP 8.6.1 documents**. The tables show median
 wall time over ten samples on an Apple M2 Pro (macOS 27.3.1 arm64, Go 1.27.5,
 Node.js 26.15.1). Each run checks its output. See the [benchmark suite](https://github.com/syumai/go-php/tree/main/bench)
 and [raw benchstat samples](https://github.com/syumai/go-php/tree/main/bench/results).
@@ -108,12 +112,12 @@ go-php reuses the initial image, and Node.js reuses the compiled WASI module.
 
 | Workload | Native PHP | go-php | php-wasm (Node.js) |
 | --- | ---: | ---: | ---: |
-| `<?= 42 ?>` | 1.235 ms | 1.096 ms | 3.991 ms |
-| Loop, 200,000 iterations | 2.833 ms | 4.245 ms | 6.651 ms |
-| Recursive Fibonacci(28) | 31.560 ms | 41.728 ms | 41.749 ms |
-| Parsedown 1.8.0, 100 sections | 4.258 ms | 5.668 ms | 10.487 ms |
-| Composer Semver 3.4.4, 200 versions | 4.168 ms | 6.156 ms | 11.065 ms |
-| WordPress 6.9.1, boot and render one post | 108.882 ms | 208.848 ms | 175.350 ms |
+| `<?= 42 ?>` | 1.448 ms | 1.269 ms | 4.153 ms |
+| Loop, 200,000 iterations | 2.172 ms | 4.090 ms | 6.678 ms |
+| Recursive Fibonacci(28) | 13.530 ms | 40.712 ms | 43.351 ms |
+| Parsedown 1.8.0, 100 sections | 4.133 ms | 5.951 ms | 10.747 ms |
+| Composer Semver 3.4.4, 200 versions | 3.973 ms | 6.382 ms | 11.091 ms |
+| WordPress 6.9.1, boot and render one post | 107.958 ms | 203.798 ms | 176.248 ms |
 
 ### Command-line execution
 
@@ -123,34 +127,32 @@ WebAssembly compilation.
 
 | Workload | Native PHP | go-php | php-wasm (Node.js) |
 | --- | ---: | ---: | ---: |
-| `<?= 42 ?>` | 5.787 ms | 15.370 ms | 83.463 ms |
-| Loop, 200,000 iterations | 7.349 ms | 18.168 ms | 87.740 ms |
-| Recursive Fibonacci(28) | 36.982 ms | 58.338 ms | 158.701 ms |
-| Parsedown 1.8.0, 100 sections | 9.253 ms | 20.819 ms | 145.345 ms |
-| Composer Semver 3.4.4, 200 versions | 9.345 ms | 21.325 ms | 152.254 ms |
-| WordPress 6.9.1, boot and render one post | 185.463 ms | 293.241 ms | 421.369 ms |
+| `<?= 42 ?>` | 5.641 ms | 15.483 ms | 78.087 ms |
+| Loop, 200,000 iterations | 6.470 ms | 18.331 ms | 84.221 ms |
+| Recursive Fibonacci(28) | 17.777 ms | 55.345 ms | 144.025 ms |
+| Parsedown 1.8.0, 100 sections | 8.769 ms | 20.743 ms | 147.857 ms |
+| Composer Semver 3.4.4, 200 versions | 9.170 ms | 22.055 ms | 152.041 ms |
+| WordPress 6.9.1, boot and render one post | 179.699 ms | 285.527 ms | 412.102 ms |
 
 The WordPress case loads wp-settings.php, creates a WP_Post and applies
 the_content filters to 20 paragraphs. It excludes SQL and HTTP. The common
 fixture packs the PHP files into a 13.06 MB document to run on all three
 hosts. In a separate [native CLI control](https://github.com/syumai/go-php/tree/main/bench/native/files.py), loading the
-files directly from disk took **111.070 ms** for the same rendered output.
+files directly from disk took **101.743 ms** for the same rendered output.
 
 Run `make bench-compare` with sibling go-php and php-wasm checkouts to
 build native PHP from the pinned source and repeat both comparisons.
 
 For a shorter WASI-only check, `make bench` runs [three small documents](bench.mjs)
 with 100 warm-up calls and ten batches of 100 requests per case. See the
-[earlier WASI samples](benchmarks/node-arm64.txt). These use smaller loop
+[WASI samples](benchmarks/node-arm64.txt). These use smaller loop
 and recursion counts than the cross-runtime suite.
 
-The generated Go loader now sizes its buffer from the embedded gzip trailer.
-This lowered first-request Go heap allocations from 6.83 MB to 2.93 MB in
-go-php. The WASI binary is unchanged.
+The Go loader sizes its initial buffer from the embedded gzip trailer.
 
 ## Browser build
 
-The existing JS API uses the Emscripten build of PHP 8.5.13-dev from
+The browser JS API tracks the separate Emscripten development build of PHP 8.6.2-dev from
 [glassmonkey/php-playground](https://github.com/glassmonkey/php-playground/tree/ac012dee580d831af344d0c2288d9aeb80fab145).
 Run `make browser` to refresh php.wasm and loader.mjs via build.py.
 WASI and Go builds are independent of these files.

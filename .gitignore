@@ -4,3 +4,4 @@
 /build.json
 /api-spec.json
 /bridge/
+__pycache__/

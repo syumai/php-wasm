@@ -20,6 +20,7 @@ CONFIG
 grep '^#define LOG_' "$(go env GOMODCACHE)/github.com/goccy/wasmify@v0.8.0/internal/wasmbuild/shims/include/syslog.h" >>main/php_config.h
 echo '#define SOL_IP 0
 #define SO_ERROR 4
+#define SO_REUSEADDR 2
 #undef HAVE_MPROTECT' >>main/php_config.h
 # WASI SDK lowers plain setjmp/longjmp to Wasm exceptions. sigsetjmp
 # exists only as a declaration in the WASI libc headers.
@@ -41,7 +42,8 @@ s = s.replace("\tzend_mm_munmap((char*)addr + new_size, old_size - new_size);\n\
 p.write_text(s)
 PY
 echo '#undef HAVE_LIBDL' >>main/php_config.h
-python3 "$root/random.py"
+python3 "$root/patch_random.py"
+python3 "$root/patch_partial.py"
 # Keep build host details out of php_uname() and phpinfo().
 sed -i.bak -E 's/^#define (PHP_BUILD_SYSTEM|PHP_UNAME) .*/#define \1 "WASI wasm32"/' main/php_config.h
 sed -i.bak -E 's/--build=[^'\'']+/--build=host/' main/build-defs.h

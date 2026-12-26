@@ -14,7 +14,7 @@ make go         # PHP の C ソース取得から Pure Go コード生成まで
 ```
 
 ローカルで確認した環境は macOS arm64、Go 1.27.5、Node.js 26 です。
-ビルドには Go 1.26.5 以降、Node.js 22 以降、Python 3、Bash、GNU Make、
+ビルドには Go 1.27.5（生成に使用）、patch、Node.js 22 以降、Python 3、Bash、GNU Make、
 curl、tar（xz 対応）、shasum、ネットワーク接続が必要です。
 macOS では Command Line Tools を使います。
 tools.sh が Wasmify、protoc-gen-wasmify-go、WASI SDK 31、buf を
@@ -44,7 +44,7 @@ tools.sh が Wasmify、protoc-gen-wasmify-go、WASI SDK 31、buf を
 4. `wasmify wasm-build` が PHP とブリッジを WASI SDK で再コンパイルしてリンクします。
    wasi-test.mjs が WASI 以外の import を拒否し、生成された w_0_0 を直接呼びます。
 5. `buf generate` が protoc-gen-wasmify-go の runtime=wasm2go を使います。
-   WASM2GO_PURE=1 で Go 実装を、WASM2GO_STEP_BUDGET=1 で中断処理を生成します。
+   WASM2GO_STEP_BUDGET=1 で中断処理を有効にし、Go とアセンブリを生成します。
    build/internal/php.go はサービス、build/internal/internal/wasm2go は実行コードと初期データです。
 
 各インスタンスで 1 回だけリクエストを処理します。php-wasi.wasm は
@@ -52,6 +52,25 @@ CLI 用の _start を持たないため、wasi-test.mjs が呼び出し例にな
 document.c の応答はリトルエンディアンの 32 ビットのステータスと標準出力長、
 続いて標準出力、診断メッセージの順です。Fiber、OPcache、動的拡張、
 ネットワーク、子プロセスには対応しません。実験用の固定バージョンです。
+
+## Go コードのビルド時間とサイズ
+
+- [python-wasm](https://github.com/goccy/python-wasm/blob/main/Makefile) と同様に
+  `wasmify wasm-build --optimize` で Binaryen の最適化をかけます。
+- [wasm2go の大規模モジュール向け実装](https://github.com/goccy/wasm2go/blob/v0.9.1/docs/large-modules.md)
+  を利用し、コンパイルに時間がかかる大きな関数を amd64 / arm64 用アセンブリに変換します。
+  Go 1.27.5 のジャンプテーブルに未対応の命令列があるため、generator.sh は
+  wasm2go の作業用コピーに fallback.patch を適用し、該当関数には既存の Go フォールバックを使います。
+  モジュールキャッシュは変更しません。
+- pack.py は長さ 100,000 バイト以上の Go 関数を含むチャンクにだけアセンブリを残します。
+  小さな関数に付く呼び出しラッパーを減らすためです。他の CPU では全関数が Go です。
+  チャンク間の関数呼び出しは linkname のまま、コンパイル順を決める空インポートを
+  6 系列に分けます。並列ビルドのメモリを抑えるには `go build -p 2` を使えます。
+- [go-python の標準ライブラリ展開](https://github.com/goccy/go-python/blob/main/fs/stdlib.go)
+  と同様に初期データを圧縮して同梱します。初回実行時に一度だけ展開し、
+  各インスタンスには専用のコピーを作ります。
+- 生成側で両 CPU 用のコンパイルを行うため、make generate には数分と数 GiB のメモリが必要です。
+  go-php 利用者はこの工程を実行する必要はありません。
 
 ## ブラウザ版
 

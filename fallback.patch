@@ -1,0 +1,13 @@
+--- a/internal/gcasm/transform.go
++++ b/internal/gcasm/transform.go
+@@ -441 +441 @@
+-			return nil, fmt.Errorf("jump-table LEAQ %q not followed by indirect JMP (got %q)", in.Text, insns[j].Text)
++			return nil, errUnsupportedJumpTable
+--- a/internal/gcasm/transform_a64gen_strip.go
++++ b/internal/gcasm/transform_a64gen_strip.go
+@@ -161 +161 @@
+-			return nil, fmt.Errorf("jump-table %q not followed by indexed load (got %q)", in.Text, insns[j].Text)
++			return nil, errUnsupportedJumpTable
+@@ -171 +171 @@
+-			return nil, fmt.Errorf("jump-table load %q not followed by indirect JMP (got %q)", insns[j].Text, insns[k].Text)
++			return nil, errUnsupportedJumpTable

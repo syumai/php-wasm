@@ -10,8 +10,10 @@ wasm: tools
 # Regenerate Go from the checked-in WASI reactor and service definition.
 generate: tools
 	node wasi-test.mjs
+	bash generator.sh
 	rm -rf build/internal
-	PATH="$(CURDIR)/.wasmify:$$PATH" WASM2GO_STEP_BUDGET=1 WASM2GO_PURE=1 buf generate --timeout 0
+	PATH="$(CURDIR)/.wasmify:$$PATH" WASM2GO_STEP_BUDGET=1 buf generate --timeout 0
+	python3 pack.py
 
 go: wasm
 	$(MAKE) generate

@@ -4,7 +4,6 @@ export GOBIN="$PWD/.wasmify"
 mkdir -p "$GOBIN"
 export PATH="$GOBIN:$PATH"
 go install github.com/goccy/wasmify/cmd/wasmify@v0.8.0
-go install github.com/goccy/wasmify/protoc-plugins/protoc-gen-wasmify-go@v0.8.0
 if ! command -v buf >/dev/null; then
     curl -fsSL "https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-$(uname -s)-$(uname -m)" -o "$GOBIN/buf"
     chmod +x "$GOBIN/buf"

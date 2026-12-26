@@ -26,7 +26,7 @@ wasmify build --non-interactive
 wasmify generate-build
 wasmify parse-headers --header binding.h --clang "$WASI_SDK_PATH/bin/clang++"
 wasmify gen-proto
-wasmify wasm-build --non-interactive
+wasmify wasm-build --optimize --non-interactive
 node "$root/wasi-test.mjs" .wasmify/wasm-build/output/php.wasm
 cp -R proto "$root/"
 cp .wasmify/wasm-build/output/php.wasm "$root/php-wasi.wasm"

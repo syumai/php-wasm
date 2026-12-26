@@ -1,12 +1,34 @@
 # php-wasm
 
-Build a PHP 8.5.0 WASI Preview 1 reactor from the [official C sources](https://www.php.net/distributions/php-8.5.0.tar.xz)
-with [Wasmify v0.8.0](https://github.com/goccy/wasmify/tree/v0.8.0).
-[wasm2go v0.9.1](https://github.com/goccy/wasm2go/tree/v0.9.1) turns that reactor into
-the interpreter used by [go-php](https://github.com/syumai/go-php).
-No local PHP installation is required.
+[Wasmify](https://github.com/goccy/wasmify) project that compiles
+[PHP 8.5.0](https://www.php.net/distributions/php-8.5.0.tar.xz) from C to
+`wasm32-wasip1` and generates the [wasm2go](https://github.com/goccy/wasm2go)
+bindings used by [go-php](https://github.com/syumai/go-php).
 
-## Quick start
+## Outputs
+
+| File | Produced by | Contents |
+| --- | --- | --- |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,062,899 bytes) |
+| `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
+| `build/internal/php.go` | `make generate` | Go service binding |
+| `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
+| `php.wasm`, `loader.mjs` | `make browser` | Separate Emscripten build for the browser |
+
+The WASI reactor, service definition and browser files are checked in.
+The generated Go packages are published in go-php.
+
+## Committed inputs
+
+| Path | Purpose |
+| --- | --- |
+| `source.sh`, `tools.sh` | Pin PHP, Wasmify v0.8.0 and the build tools |
+| `wasmify.json`, `buf*.yaml` | Configure the build, service generation and Go backend |
+| `binding.h`, `binding.cc`, `document.c` | Initialize PHP, run a document and capture output |
+| `configure.sh`, `prepare.sh`, `Wasi.mk`, `compat/` | Adapt the PHP build and platform calls to WASI |
+| `generator.sh`, `fallback.patch`, `pack.py`, `image.go.in` | Prepare wasm2go v0.9.1 and package the generated code |
+
+## Building locally
 
 ```sh
 make test       # Run the bundled WASI and browser builds under Node.js
@@ -25,7 +47,7 @@ protoc-gen-wasmify-go, WASI SDK 31 and buf under .wasmify. They reuse buf if ava
 | `make go` | Run both steps in order |
 | `make -C ../go-php sync test` | Copy generated packages into a sibling go-php checkout and test with cgo disabled |
 
-## Build pipeline
+### Build pipeline
 
 Following [perl-wasm](https://github.com/goccy/perl-wasm) and
 [python-wasm](https://github.com/goccy/python-wasm), this repository keeps interpreter
@@ -52,7 +74,7 @@ two little-endian 32-bit words (status and stdout length), followed by stdout an
 diagnostics. This experimental build omits fibers, OPcache, dynamic extensions,
 networking and subprocesses.
 
-## Build time and binary size
+### Build time and binary size
 
 - Like [python-wasm](https://github.com/goccy/python-wasm/blob/main/Makefile),
   the build optimizes the Wasm module before translation.
@@ -71,6 +93,29 @@ networking and subprocesses.
 - Generating code for two architectures can take several minutes and several GiB
   of memory. Users of go-php can skip generation.
 
+## Benchmarks
+
+Run `make bench` to measure the bundled WASI reactor with Node.js. The
+[benchmark](bench.mjs) compiles the module once, warms up each workload for
+100 requests, then reports the median of ten batches of 100 requests.
+Each request creates a fresh WASI instance, initializes PHP, executes the
+document and checks its output. Times include the JavaScript bridge. See the [raw samples](benchmarks/node-arm64.txt).
+
+| PHP workload | Time per request |
+| --- | ---: |
+| `<?= 42 ?>` | 3.544 ms |
+| Sum integers from 0 to 9,999 in a loop | 3.506 ms |
+| Recursive Fibonacci(18) | 3.660 ms |
+
+Apple M2 Pro, macOS 27.3.1 arm64, Node.js 26.15.1. The
+[go-php benchmarks](https://github.com/syumai/go-php#benchmarks) run the same
+three documents after translation to Go. The two hosts use different timers
+and instance initialization paths.
+
+The generated Go loader now sizes its buffer from the embedded gzip trailer.
+This lowered first-request Go heap allocations from 6.83 MB to 2.93 MB in
+go-php. The WASI binary is unchanged.
+
 ## Browser build
 
 The existing JS API uses the Emscripten build of PHP 8.5.13-dev from
@@ -82,6 +127,8 @@ WASI and Go builds are independent of these files.
 import { run } from './php.mjs';
 console.log((await run('Total <?= 6 * 7 ?>')).stdout);
 ```
+
+## License
 
 This product includes PHP software, freely available from https://www.php.net/.
 See LICENSE.php, LICENSE.wasmify and LICENSE.playground.

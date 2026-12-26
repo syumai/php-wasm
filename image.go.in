@@ -4,6 +4,7 @@ package wasm2go
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/binary"
 	"io"
 	"sync"
 )
@@ -14,9 +15,16 @@ var initialImage = sync.OnceValue(func() []byte {
 		panic(err)
 	}
 	defer r.Close()
-	data, err := io.ReadAll(r)
-	if err != nil {
+	// The generator writes one gzip member smaller than 4 GiB. ISIZE
+	// gives its exact size, avoiding repeated growth and copies.
+	n := binary.LittleEndian.Uint32(compressedImage[len(compressedImage)-4:])
+	data := make([]byte, n)
+	if _, err := io.ReadFull(r, data); err != nil {
 		panic(err)
+	}
+	// Consume the trailer so gzip verifies the checksum.
+	if count, err := r.Read(make([]byte, 1)); count != 0 || err != io.EOF {
+		panic("invalid embedded PHP image")
 	}
 	return data
 })

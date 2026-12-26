@@ -5,4 +5,6 @@ export ac_cv_header_ucontext_h=yes
 export CC=clang CXX=clang++ AR=llvm-ar RANLIB=llvm-ranlib
 export CFLAGS="-O1 -mllvm -wasm-enable-sjlj -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_GETPID -D_GNU_SOURCE -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=incompatible-pointer-types"
 export LIBS="-lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-mman -lwasi-emulated-getpid -lsetjmp"
-./configure -C --build="$(sh build/config.guess)" --host=wasm32-unknown-wasi --disable-all --enable-cli --disable-cgi --disable-phpdbg --enable-embed=static --disable-fiber-asm --without-pcre-jit --disable-opcache-jit --without-pear --enable-ctype --enable-tokenizer --enable-filter
+./configure -C --build="$(sh build/config.guess)" --host=wasm32-unknown-wasi --disable-all --enable-cli --disable-cgi --disable-phpdbg --enable-embed=static --disable-fiber-asm --without-pcre-jit --disable-opcache-jit --without-pear --enable-ctype --enable-tokenizer --enable-filter \
+    --with-libxml --enable-dom --enable-simplexml --enable-xml --enable-xmlwriter --enable-xmlreader \
+    --enable-mbstring --disable-mbregex --enable-session --enable-phar --with-zlib

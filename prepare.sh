@@ -2,11 +2,12 @@ set -eu
 cd php-src
 sed -nE '/^(PHP_(SAPI|GLOBAL)_OBJS|INCLUDES|CFLAGS_CLEAN|COMMON_FLAGS|CPPFLAGS) =/p' Makefile > Wasi.objects
 sed -E 's/\$\(LIBTOOL\) --tag=CC --mode=compile //;s/\.lo([ :]|$)/.o\1/g;s/ -MMD .*//;/^-include/d' Makefile.objects >> Wasi.objects
+# WASI libc implements only the two time fields in struct rusage.
+sed -i.bak 's/#elif !defined(_OSD_POSIX) \&\& !defined(__HAIKU__)/#elif !defined(__wasi__)/' ext/standard/microtime.c
 sed -i.bak '/phpext_opcache_ptr/d' main/internal_functions.c
 cp ../document.c .
 cp -f "$(go env GOMODCACHE)/github.com/goccy/wasmify@v0.8.0/internal/wasmbuild/stubs/include/netdb.h" netdb.h
 cat >> main/php_config.h <<'CONFIG'
-#undef HAVE_GETRUSAGE
 #undef HAVE_STRUCT_FLOCK
 #define HAVE_PWD_H 1
 #define HAVE_GRP_H 1

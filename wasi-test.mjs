@@ -116,3 +116,23 @@ for (const [code, status] of [
 }
 
 console.log('PHP WASI document, session and memory restore tests passed');
+
+assert.deepEqual(run(`<?php
+$xml = new XMLWriter();
+$xml->openMemory();
+$xml->writeElement("label", "東京");
+$data = gzdecode(gzencode($xml->outputMemory()));
+$doc = new DOMDocument();
+$doc->loadXML($data);
+$reader = XMLReader::XML($data);
+$reader->read();
+$parser = xml_parser_create();
+echo json_encode([
+    mb_strlen($doc->documentElement->textContent, "UTF-8"),
+    (string) simplexml_load_string($data) === $reader->readString(),
+    xml_parse($parser, $data, true),
+    class_exists(Phar::class),
+    session_status() === PHP_SESSION_NONE,
+    isset(getrusage()['ru_utime.tv_usec']),
+    headers_sent(),
+]);`), ok('[2,true,1,true,true,true,false]'));

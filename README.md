@@ -11,7 +11,7 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,208,214 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (7,745,756 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -38,7 +38,7 @@ make go         # Build PHP from source and generate Go packages
 ```
 
 Tested on macOS arm64 with Go 1.27.5 and Node.js 26. The build uses Go, Node.js 22+,
-Python 3, Bash, GNU Make, patch, curl, tar with xz support, shasum and network access.
+Python 3, Bash, GNU Make, patch, curl, tar with xz support, shasum, pkg-config and network access.
 On macOS, install the Command Line Tools. The build scripts install Wasmify,
 protoc-gen-wasmify-go, WASI SDK 31 and buf under .wasmify. They reuse buf if available.
 
@@ -157,6 +157,12 @@ kept private and trusted.
 
 The WASI build includes ext/filter for request validation. PHP temporary files
 in a writable guest directory use exclusive creation with PHP's random prefix.
+The WASI build includes filter, mbstring (without mbregex), sessions, Phar,
+zlib, DOM, SimpleXML, XML, XMLReader and XMLWriter. The build scripts fetch
+and verify libxml2 2.15.4 and zlib 1.4 and compile both with the WASI SDK.
+The WASI implementation of getrusage exposes the emulated user and system
+time fields only. Use host measurements for CPU profiling.
+
 This experimental build omits fibers, OPcache, dynamic extensions,
 networking and subprocesses.
 
@@ -247,4 +253,5 @@ console.log((await run('Total <?= 6 * 7 ?>')).stdout);
 ## License
 
 This product includes PHP software, freely available from https://www.php.net/.
-See LICENSE.php, LICENSE.wasmify and LICENSE.playground.
+See LICENSE.php, LICENSE.wasmify, LICENSE.playground, LICENSE.libxml2,
+LICENSE.libmbfl and LICENSE.zlib.

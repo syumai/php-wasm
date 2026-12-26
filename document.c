@@ -52,6 +52,11 @@ static int start_request(void) {
     php_embed_module.php_ini_ignore = 1;
     if (getenv("GPHP_CLI")) php_embed_module.name = "cli";
     if (php_embed_init(1, argv) != SUCCESS) return 0;
+    // Embed marks headers sent at startup. Frameworks such as Symfony
+    // then skip the status line and all response headers. Our embedding
+    // host reads the pending headers before shutdown.
+    if (!getenv("GPHP_CLI")) SG(headers_sent) = 0;
+    else CG(skip_shebang) = 1; // Composer bin proxies include CLI scripts.
     PG(log_errors) = 1;
     PG(display_errors) = 0;
     return 1;

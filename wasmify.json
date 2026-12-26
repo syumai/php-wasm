@@ -1,0 +1,52 @@
+{
+  "version": "1.0",
+  "upstream": {
+    "path": "./php-src",
+    "branch": "php-8.5.0"
+  },
+  "project": {
+    "name": "php",
+    "root_dir": "./php-src",
+    "language": "c",
+    "language_standard": "c11"
+  },
+  "build_system": {
+    "type": "make",
+    "files": [
+      "php-src/Makefile"
+    ]
+  },
+  "targets": [
+    {
+      "name": "libphp",
+      "type": "library",
+      "build_target": "libphp.a",
+      "source_dirs": [
+        "php-src"
+      ]
+    }
+  ],
+  "build_commands": {
+    "build": "make -rB -j8 -f ../Wasi.mk"
+  },
+  "user_selection": {
+    "target_name": "libphp",
+    "build_type": "library"
+  },
+  "bridge": {
+    "CustomBridgeSources": [
+      "binding.cc"
+    ],
+    "GoPackage": "github.com/syumai/go-php/internal;internal",
+    "Wasm2GoImportPath": "github.com/syumai/go-php/internal/internal/wasm2go",
+    "StackSize": 8388608,
+    "ExportFunctions": [
+      "php_run"
+    ]
+  },
+  "wasm_build": {
+    "extra_ldflags": [
+      "-lc-printscan-long-double"
+    ]
+  }
+}

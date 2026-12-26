@@ -1,7 +1,25 @@
-.PHONY: wasm test
-wasm:
-	GOBIN=$(CURDIR)/.wasmify go install github.com/goccy/wasmify/cmd/wasmify@v0.8.0
-	python3 build.py
+.PHONY: all tools wasm generate go test browser
+all: go test
+
+tools:
+	bash tools.sh
+
+wasm: tools
+	bash source.sh
+
+# Regenerate Go from the checked-in WASI reactor and service definition.
+generate: tools
+	node wasi-test.mjs
+	rm -rf build/internal
+	PATH="$(CURDIR)/.wasmify:$$PATH" WASM2GO_STEP_BUDGET=1 WASM2GO_PURE=1 buf generate --timeout 0
+
+go: wasm
+	$(MAKE) generate
 
 test:
+	node wasi-test.mjs
 	node --test test.mjs
+
+browser:
+	GOBIN="$(CURDIR)/.wasmify" go install github.com/goccy/wasmify/cmd/wasmify@v0.8.0
+	python3 build.py

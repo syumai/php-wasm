@@ -1,1 +1,6 @@
 .wasmify/
+/php-src/
+/build/
+/build.json
+/api-spec.json
+/bridge/

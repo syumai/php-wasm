@@ -1,0 +1,52 @@
+set -eu
+cd php-src
+sed -nE '/^(PHP_(SAPI|GLOBAL)_OBJS|INCLUDES|CFLAGS_CLEAN|COMMON_FLAGS|CPPFLAGS) =/p' Makefile > Wasi.objects
+sed -E 's/\$\(LIBTOOL\) --tag=CC --mode=compile //;s/\.lo([ :]|$)/.o\1/g;s/ -MMD .*//;/^-include/d' Makefile.objects >> Wasi.objects
+sed -i.bak '/phpext_opcache_ptr/d' main/internal_functions.c
+cp ../document.c .
+cp -f "$(go env GOMODCACHE)/github.com/goccy/wasmify@v0.8.0/internal/wasmbuild/stubs/include/netdb.h" netdb.h
+cat >> main/php_config.h <<'CONFIG'
+#undef HAVE_GETRUSAGE
+#undef HAVE_STRUCT_FLOCK
+#define HAVE_PWD_H 1
+#define HAVE_GRP_H 1
+#define LOG_ERR 3
+#define LOG_WARNING 4
+#define LOG_NOTICE 5
+#define LOG_INFO 6
+#define PF_UNIX 1
+#define MSG_OOB 1
+CONFIG
+grep '^#define LOG_' "$(go env GOMODCACHE)/github.com/goccy/wasmify@v0.8.0/internal/wasmbuild/shims/include/syslog.h" >>main/php_config.h
+echo '#define SOL_IP 0
+#define SO_ERROR 4
+#undef HAVE_MPROTECT' >>main/php_config.h
+# WASI SDK lowers plain setjmp/longjmp to Wasm exceptions. sigsetjmp
+# exists only as a declaration in the WASI libc headers.
+sed -i.bak -e 's/sigsetjmp(a, 0)/setjmp(a)/' -e 's/siglongjmp(a, b)/longjmp(a, b)/' -e 's/JMP_BUF sigjmp_buf/JMP_BUF jmp_buf/' Zend/zend_portability.h
+# Linear memory cannot partially unmap a chunk. Use libc aligned chunks
+# and let Zend copy on shrink instead of unmapping the tail.
+python3 - <<'PY'
+from pathlib import Path
+p = Path("Zend/zend_alloc.c")
+s = p.read_text()
+start = s.index("static void *zend_mm_chunk_alloc_int(")
+body = s.index("{", start)
+end = s.index("\n}", body)
+s = s[:body] + """{
+    void *ptr = NULL;
+    return posix_memalign(&ptr, alignment, size) ? NULL : ptr;""" + s[end:]
+s = s.replace("\tzend_mm_munmap(addr, size);", "\tfree(addr);")
+s = s.replace("\tzend_mm_munmap((char*)addr + new_size, old_size - new_size);\n\treturn 1;", "\treturn 0;")
+p.write_text(s)
+PY
+echo '#undef HAVE_LIBDL' >>main/php_config.h
+python3 "$root/random.py"
+# Keep build host details out of php_uname() and phpinfo().
+sed -i.bak -E 's/^#define (PHP_BUILD_SYSTEM|PHP_UNAME) .*/#define \1 "WASI wasm32"/' main/php_config.h
+sed -i.bak -E 's/--build=[^'\'']+/--build=host/' main/build-defs.h
+echo 'void syslog(int, const char *, ...);' >> main/php_config.h
+# Reject Fiber::start before Zend tries to allocate protected stack pages.
+sed -i.bak '/context->stack = zend_fiber_stack_allocate(stack_size);/i\
+    zend_error_noreturn(E_ERROR, "Fibers are not supported in this build");
+' Zend/zend_fibers.c

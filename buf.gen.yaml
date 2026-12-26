@@ -1,0 +1,11 @@
+version: v2
+inputs:
+  - directory: .
+    paths: [proto/php.proto]
+plugins:
+  - local: protoc-gen-wasmify-go
+    out: build
+    opt:
+      - module=github.com/syumai/go-php
+      - runtime=wasm2go
+      - wasm=php-wasi.wasm

@@ -11,7 +11,7 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,181,797 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,208,214 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -155,6 +155,8 @@ reject sessions that depend on those resources. Never resume mid-call or
 across different builds. Snapshots contain raw request data and must be
 kept private and trusted.
 
+The WASI build includes ext/filter for request validation. PHP temporary files
+in a writable guest directory use exclusive creation with PHP's random prefix.
 This experimental build omits fibers, OPcache, dynamic extensions,
 networking and subprocesses.
 

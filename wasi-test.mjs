@@ -4,6 +4,11 @@ import { createReactor, run } from './wasi.mjs';
 assert.deepEqual(run('<?= PHP_VERSION ?> Total ✓ <?= 6*7 ?>'),
   {status: 0, stdout: '8.6.1 Total ✓ 42', stderr: ''});
 assert.match(run('<?php echo ;').stderr, /Parse error/);
+assert.equal(run(`<?php echo json_encode([
+    filter_var('42', FILTER_VALIDATE_INT),
+    filter_var('42x', FILTER_VALIDATE_INT),
+    filter_var('127.0.0.1', FILTER_VALIDATE_IP)
+]);`).stdout, '[42,false,"127.0.0.1"]');
 assert.match(run('<?php throw new Exception("oops");').stderr, /oops/);
 assert.equal(run('<?php echo strlen(random_bytes(32));').stdout, '32');
 // PHP 8.6 partial function application uses the request-local cache.

@@ -29,6 +29,19 @@ sed -i.bak -e 's/sigsetjmp(a, 0)/setjmp(a)/' -e 's/siglongjmp(a, b)/longjmp(a, b
 # and let Zend copy on shrink instead of unmapping the tail.
 python3 - <<'PY'
 from pathlib import Path
+# WASI lacks mktemp. PHP already appends a random 64-bit prefix. Use
+# exclusive creation so a collision cannot overwrite an existing file.
+p = Path("main/php_open_temporary_file.c")
+s = p.read_text()
+if s.count('"%s%s%sXXXXXX"') != 1:
+    raise ValueError("unexpected PHP temporary file template")
+start = s.index("if (mktemp(opened_path)) {")
+end = s.index("#endif", start)
+s = s[:start] + """opened_path[strlen(opened_path) - 6] = 0;
+    fd = VCWD_OPEN_MODE(opened_path, O_CREAT | O_EXCL | O_RDWR, 0600);
+""" + s[end:]
+p.write_text(s)
+
 p = Path("Zend/zend_alloc.c")
 s = p.read_text()
 start = s.index("static void *zend_mm_chunk_alloc_int(")

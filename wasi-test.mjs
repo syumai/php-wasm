@@ -14,3 +14,5 @@ for (const length of [127, 128, 16383, 16384, 2097152]) {
   assert.equal(run(source).stdout, source.slice(0, -9) + '42');
 }
 console.log('PHP WASI smoke tests passed');
+assert.equal(run('<?php exit(42);').status, 256 + 42);
+assert.equal(run('<?php exit;').status, 0);

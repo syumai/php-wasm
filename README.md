@@ -9,7 +9,7 @@ bindings used by [go-php](https://github.com/syumai/go-php).
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,180,954 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (5,181,009 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -75,7 +75,13 @@ builds separate from the public Go API. A small embedding interface defines the 
 Use each instance for one request. The reactor has no CLI _start export.
 See wasi-test.mjs for a complete example. The response from document.c contains
 two little-endian 32-bit words (status and stdout length), followed by stdout and
-diagnostics. This experimental build omits fibers, OPcache, dynamic extensions,
+diagnostics. Status 0 means success, 1 means startup failed, 2 means PHP
+failed and 3 means the output limit was exceeded. An explicit nonzero
+`exit(n)` returns 256 plus the low eight bits of the exit code. Set the
+WASI environment variable `GPHP_CLI=1` to use the CLI SAPI name and
+standard streams for file-based applications.
+
+This experimental build omits fibers, OPcache, dynamic extensions,
 networking and subprocesses.
 
 ### Build time and binary size

@@ -6,8 +6,8 @@ const mod = new WebAssembly.Module(readFileSync(process.argv[2] || 'php-wasi.was
 assert.deepEqual(WebAssembly.Module.imports(mod).filter(
   i => i.module !== 'wasi_snapshot_preview1'), []);
 
-// Exercise the generated service (service 0, method 0) with a short
-// protobuf string. Each instance owns one embedded interpreter.
+// Protobuf field 1 holds the document as a length-delimited UTF-8 string.
+// Each instance owns one embedded interpreter.
 export function run(source) {
   const wasi = new WASI({ version: 'preview1', returnOnExit: true });
   const instance = new WebAssembly.Instance(mod, wasi.getImportObject());
@@ -15,8 +15,14 @@ export function run(source) {
   const { memory, wasm_init, wasm_alloc, w_0_0 } = instance.exports;
   wasm_init();
   const code = Buffer.from('?>' + source);
-  assert.ok(code.length < 128);
-  const req = Buffer.concat([Buffer.from([10, code.length]), code]);
+  const header = [10];
+  let size = code.length;
+  while (size >= 128) {
+    header.push((size & 127) | 128);
+    size >>>= 7;
+  }
+  header.push(size);
+  const req = Buffer.concat([Buffer.from(header), code]);
   const ptr = wasm_alloc(req.length);
   Buffer.from(memory.buffer).set(req, ptr);
   const result = w_0_0(ptr, req.length);

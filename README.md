@@ -95,22 +95,54 @@ networking and subprocesses.
 
 ## Benchmarks
 
-Run `make bench` to measure the bundled WASI reactor with Node.js. The
-[benchmark](bench.mjs) compiles the module once, warms up each workload for
-100 requests, then reports the median of ten batches of 100 requests.
-Each request creates a fresh WASI instance, initializes PHP, executes the
-document and checks its output. Times include the JavaScript bridge. See the [raw samples](benchmarks/node-arm64.txt).
+All three hosts run the **same PHP 8.5.0 documents**. The tables show median
+wall time over ten samples on an Apple M2 Pro (macOS 27.3.1 arm64, Go 1.27.5,
+Node.js 26.15.1). Each run checks its output. See the [benchmark suite](https://github.com/syumai/go-php/tree/main/bench)
+and [raw benchstat samples](https://github.com/syumai/go-php/tree/main/bench/results).
 
-| PHP workload | Time per request |
-| --- | ---: |
-| `<?= 42 ?>` | 3.544 ms |
-| Sum integers from 0 to 9,999 in a loop | 3.506 ms |
-| Recursive Fibonacci(18) | 3.660 ms |
+### Embedded requests
 
-Apple M2 Pro, macOS 27.3.1 arm64, Node.js 26.15.1. The
-[go-php benchmarks](https://github.com/syumai/go-php#benchmarks) run the same
-three documents after translation to Go. The two hosts use different timers
-and instance initialization paths.
+Each worker loads the source and runs one warm-up request before timing.
+Each timed request gets a fresh interpreter. Native PHP uses the Embed SAPI,
+go-php reuses the initial image, and Node.js reuses the compiled WASI module.
+
+| Workload | Native PHP | go-php | php-wasm (Node.js) |
+| --- | ---: | ---: | ---: |
+| `<?= 42 ?>` | 1.235 ms | 1.096 ms | 3.991 ms |
+| Loop, 200,000 iterations | 2.833 ms | 4.245 ms | 6.651 ms |
+| Recursive Fibonacci(28) | 31.560 ms | 41.728 ms | 41.749 ms |
+| Parsedown 1.8.0, 100 sections | 4.258 ms | 5.668 ms | 10.487 ms |
+| Composer Semver 3.4.4, 200 versions | 4.168 ms | 6.156 ms | 11.065 ms |
+| WordPress 6.9.1, boot and render one post | 108.882 ms | 208.848 ms | 175.350 ms |
+
+### Command-line execution
+
+Each sample launches a process, pipes the source to stdin and waits for exit.
+The native command is `php -n`. The WASI column includes Node.js startup and
+WebAssembly compilation.
+
+| Workload | Native PHP | go-php | php-wasm (Node.js) |
+| --- | ---: | ---: | ---: |
+| `<?= 42 ?>` | 5.787 ms | 15.370 ms | 83.463 ms |
+| Loop, 200,000 iterations | 7.349 ms | 18.168 ms | 87.740 ms |
+| Recursive Fibonacci(28) | 36.982 ms | 58.338 ms | 158.701 ms |
+| Parsedown 1.8.0, 100 sections | 9.253 ms | 20.819 ms | 145.345 ms |
+| Composer Semver 3.4.4, 200 versions | 9.345 ms | 21.325 ms | 152.254 ms |
+| WordPress 6.9.1, boot and render one post | 185.463 ms | 293.241 ms | 421.369 ms |
+
+The WordPress case loads wp-settings.php, creates a WP_Post and applies
+the_content filters to 20 paragraphs. It excludes SQL and HTTP. The common
+fixture packs the PHP files into a 13.06 MB document to run on all three
+hosts. In a separate [native CLI control](https://github.com/syumai/go-php/tree/main/bench/native/files.py), loading the
+files directly from disk took **111.070 ms** for the same rendered output.
+
+Run `make bench-compare` with sibling go-php and php-wasm checkouts to
+build native PHP from the pinned source and repeat both comparisons.
+
+For a shorter WASI-only check, `make bench` runs [three small documents](bench.mjs)
+with 100 warm-up calls and ten batches of 100 requests per case. See the
+[earlier WASI samples](benchmarks/node-arm64.txt). These use smaller loop
+and recursion counts than the cross-runtime suite.
 
 The generated Go loader now sizes its buffer from the embedded gzip trailer.
 This lowered first-request Go heap allocations from 6.83 MB to 2.93 MB in

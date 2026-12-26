@@ -29,3 +29,7 @@ browser:
 .PHONY: bench
 bench:
 	node bench.mjs
+
+.PHONY: bench-compare
+bench-compare:
+	$(MAKE) -C ../go-php bench-compare

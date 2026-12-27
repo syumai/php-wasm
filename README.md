@@ -11,7 +11,7 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (8,106,938 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (11,160,926 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -38,7 +38,7 @@ make go         # Build PHP from source and generate Go packages
 ```
 
 Tested on macOS arm64 with Go 1.27.5 and Node.js 26. The build uses Go, Node.js 22+,
-Python 3, Bash, GNU Make, patch, curl, tar with xz support, shasum, pkg-config and network access.
+Python 3, Bash, GNU Make, Perl, unzip, patch, curl, tar with xz support, shasum, pkg-config and network access.
 On macOS, install the Command Line Tools. The build scripts install Wasmify,
 protoc-gen-wasmify-go, WASI SDK 31 and buf under .wasmify. They reuse buf if available.
 
@@ -163,6 +163,19 @@ PNG support. The build scripts fetch and verify libxml2 2.15.4, zlib 1.4
 and libpng 1.6.59 and compile them with the WASI SDK. DNS record constants
 are available for offline processing. DNS lookups are unavailable.
 
+The WASI build also includes PDO with SQLite 3.55.0 and the PHP OpenSSL
+extension linked against OpenSSL 3.5.10. [extensions.sh](extensions.sh)
+checks both source archives and builds static libraries with the WASI SDK.
+SQLite uses a single thread, in-memory temporary storage and no WAL or
+loadable extensions. Use `new PDO('sqlite::memory:')` for an isolated DB.
+The build does not include a MySQL driver.
+
+OpenSSL uses WASI random_get for entropy. The WASI port omits socket
+transports and provides a built-in request configuration for key generation
+when no configuration is specified. The [OpenSSL license](LICENSE.openssl)
+applies to the modified OpenSSL library. SQLite is in the public domain.
+These extensions are specific to the WASI target.
+
 An HTTP host can call `gphp_request_body($bytes)` once before executing the
 application to populate `php://input`. This helper returns false if the stream
 already exists. Standard PHP streams borrow the WASI descriptors so closing
@@ -185,7 +198,7 @@ networking and subprocesses.
   The shared module cache remains unchanged.
 - pack.py keeps assembly for chunks containing Go functions of at least 100,000
   source bytes. On arm64 with Go 1.27 or newer, three frequently used
-  chunks (p2, p3, p7) use the Go implementation for faster WordPress
+  chunks (p2, p4, p18) use the Go implementation for faster WordPress
   execution. amd64 and older arm64 compilers retain the assembly paths.
   Other architectures use Go throughout. Six chains of blank imports allow parallel compilation while
   preserving linkname calls. Use `go build -p 2` to limit compiler concurrency.

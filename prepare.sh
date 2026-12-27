@@ -43,6 +43,16 @@ s = s[:start] + """opened_path[strlen(opened_path) - 6] = 0;
 """ + s[end:]
 p.write_text(s)
 
+# Keep the OpenSSL extension, without socket transports on WASI.
+p = Path("ext/openssl/openssl.c")
+s = p.read_text()
+for first, last in [('php_stream_xport_register("ssl"', 'REGISTER_INI_ENTRIES();'),
+                    ('php_unregister_url_stream_wrapper("https")', 'UNREGISTER_INI_ENTRIES();')]:
+    i = s.index(first)
+    s = s[:i] + s[s.index(last, i):]
+p.write_text(s)
+Path("ext/openssl/xp_ssl.c").write_text("/* Socket transports are unavailable on WASI. */\n")
+
 p = Path("Zend/zend_alloc.c")
 s = p.read_text()
 start = s.index("static void *zend_mm_chunk_alloc_int(")
@@ -57,6 +67,7 @@ p.write_text(s)
 PY
 echo '#undef HAVE_LIBDL' >>main/php_config.h
 python3 "$root/patch_random.py"
+python3 "$root/patch_openssl.py"
 python3 "$root/patch_partial.py"
 # Keep build host details out of php_uname() and phpinfo().
 sed -i.bak -E 's/^#define (PHP_BUILD_SYSTEM|PHP_UNAME) .*/#define \1 "WASI wasm32"/' main/php_config.h

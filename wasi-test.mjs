@@ -22,6 +22,25 @@ assert.equal(run('<?php exit(42);').status, 256 + 42);
 assert.equal(run('<?php exit;').status, 0);
 
 const ok = (stdout = '') => ({status: 0, stdout, stderr: ''});
+const extensions = `
+$db = new PDO('sqlite::memory:');
+$db->exec('CREATE TABLE posts(id INTEGER PRIMARY KEY, title TEXT UNIQUE)');
+$stmt = $db->prepare('INSERT INTO posts(title) VALUES (?)');
+$stmt->execute(['東京']);
+$db->beginTransaction();
+$stmt->execute(['rollback']);
+$db->rollBack();
+$rows = $db->query('SELECT title FROM posts')->fetchAll(PDO::FETCH_COLUMN);
+$key = str_repeat("K", 32);
+$iv = str_repeat("I", 16);
+$encrypted = openssl_encrypt('cookie', 'aes-256-cbc', $key, 0, $iv);
+$plain = openssl_decrypt($encrypted, 'aes-256-cbc', $key, 0, $iv);
+$bytes = openssl_random_pseudo_bytes(32, $strong);
+echo json_encode([PDO::getAvailableDrivers(), $rows, $encrypted, $plain, $strong, strlen($bytes), $bytes !== openssl_random_pseudo_bytes(32)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+`;
+const expectedExtensions = ok('[["sqlite"],["東京"],"YSIgT/lPmtmCtl7bnSjCnQ==","cookie",true,32,true]');
+assert.deepEqual(run('<?php ' + extensions), expectedExtensions);
+
 
 assert.deepEqual(run('<?php $x = 41; echo $x; ?>'), ok('41'));
 assert.deepEqual(run('<?= isset($x) ? "leak" : "fresh" ?>'), ok('fresh'));
@@ -73,6 +92,7 @@ assert.deepEqual(run('<?php register_shutdown_function(function(){echo "done";})
   assert.notEqual(next, h);
   assert.equal(a.close(h).status, 1);
   assert.deepEqual(a.eval(next, inspect), ok('[false,false]'));
+  assert.deepEqual(a.eval(next, extensions), expectedExtensions);
   assert.deepEqual(a.close(next), ok());
 }
 

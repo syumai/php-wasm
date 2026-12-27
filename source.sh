@@ -9,9 +9,14 @@ export WASMIFY_NON_INTERACTIVE=1 WASMIFY_NO_POSIX_COMPAT=1 WASMIFY_NO_EMSCRIPTEN
 bash libxml.sh
 bash zlib.sh
 bash libpng.sh
+bash extensions.sh
+sqlite="$root/.wasmify/sqlite-amalgamation-3550000"
+ssl="$root/.wasmify/openssl-3.5.10"
+export SQLITE_CFLAGS="-I$sqlite" SQLITE_LIBS="$sqlite/libsqlite3.a"
+export OPENSSL_CFLAGS="-I$ssl/include" OPENSSL_LIBS="$ssl/libssl.a $ssl/libcrypto.a"
 export PKG_CONFIG_LIBDIR="$root/.wasmify/png/lib/pkgconfig:$root/.wasmify/libxml-2.15.4/lib/pkgconfig:$root/.wasmify/zlib/lib/pkgconfig"
 export PKG_CONFIG_PATH=""
-export WASMIFY_EXTRA_LDFLAGS="$root/.wasmify/libxml-2.15.4/lib/libxml2.a $root/.wasmify/png/lib/libpng16.a $root/.wasmify/zlib/lib/libz.a"
+export WASMIFY_EXTRA_LDFLAGS="$root/.wasmify/libxml-2.15.4/lib/libxml2.a $root/.wasmify/png/lib/libpng16.a $root/.wasmify/zlib/lib/libz.a $SQLITE_LIBS $OPENSSL_LIBS"
 
 archive=.wasmify/php-8.6.1.tar.xz
 if [ ! -f "$archive" ]; then

@@ -1,5 +1,6 @@
 """Pack wasm2go's initial memory image. Fail on an unknown generator layout."""
 import gzip
+import re
 from pathlib import Path
 
 root = Path("build/internal/internal/wasm2go")
@@ -71,3 +72,47 @@ tails = "\n\t".join(dependency(i) for i in range(count - lanes, count))
 if source.count(dependency(count - 1)) != 1:
     raise ValueError("missing final chunk import")
 main.write_text(source.replace(dependency(count - 1), tails))
+
+# Expose ownership transfer and immutable file metadata to the Go host.
+(root / "base/php_image.go").write_bytes(Path("memfs.go.in").read_bytes())
+
+# Each reactor has its own function table. Recycle only the allocation,
+# clearing its entries before reuse. All element initializers still run.
+source = main.read_text()
+tables = re.findall(r"m\.T0 = make\(\[\]any, (\d+)\)", source)
+release = "func ReleaseMemory(m *base.Module) {\n\tbase.ReleaseMemory(m)"
+if not tables or len(set(tables)) != 1 or source.count(release) != 1:
+    raise ValueError("unexpected wasm2go function table layout")
+size = tables[0]
+source = source.replace(f"m.T0 = make([]any, {size})", "m.T0 = functionTables.Get().(*functionTable)[:]")
+source = source.replace(release, release + """
+	if len(m.T0) == len(functionTable{}) {
+		table := (*functionTable)(m.T0)
+		m.T0 = nil
+		clear(table[:])
+		functionTables.Put(table)
+	}""")
+main.write_text(source + f"""
+type functionTable [{size}]any
+
+var functionTables = sync.Pool{{New: func() any {{ return new(functionTable) }}}}
+""")
+
+# The scanner, parser and compiler are hot on every uncached WordPress
+# request. Let the arm64 Go 1.27+ compiler optimize these chunks at build
+# time. Keep precompiled code for older, slower compiler versions.
+for i, fn in [(2, 653), (3, 629), (7, 4829)]:
+    chunk = root / f"p{i}"
+    if f"func Fn{fn}(" not in (chunk / f"p{i}_pure.go").read_text():
+        raise ValueError(f"check the PHP hot functions in {chunk}")
+    for path, tag, new_tag in [
+        (chunk / "arm64.s", "arm64", "arm64 && !go1.27"),
+        (chunk / "decls_arm64.go", "arm64", "arm64 && !go1.27"),
+        (chunk / "decls.go", "amd64 || arm64", "amd64 || (arm64 && !go1.27)"),
+        (chunk / "alias_pure.go", "!arm64 && !amd64", "!amd64 && (!arm64 || go1.27)"),
+        (chunk / f"p{i}_pure.go", "!arm64 && !amd64", "!amd64 && (!arm64 || go1.27)"),
+    ]:
+        src = path.read_text()
+        if not src.startswith(f"//go:build {tag}\n"):
+            raise ValueError(f"unexpected build constraint in {path}")
+        path.write_text(f"//go:build {new_tag}\n" + src.split("\n", 1)[1])

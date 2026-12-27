@@ -28,7 +28,7 @@ The generated Go packages are published in go-php.
 | `wasmify.json`, `buf*.yaml` | Configure the build, service generation and Go backend |
 | `binding.h`, `binding.cc`, `document.c` | Manage PHP requests, evaluate snippets and capture output |
 | `configure.sh`, `prepare.sh`, `Wasi.mk`, `patch_*.py`, `compat/` | Adapt the PHP build and platform calls to WASI |
-| `generator.sh`, `fallback.patch`, `pack.py`, `image.go.in` | Prepare wasm2go v0.9.1 and package the generated code |
+| `generator.sh`, `fallback.patch`, `pack.py`, `image.go.in`, `memfs.go.in` | Prepare wasm2go v0.9.1 and package the generated code |
 
 ## Building locally
 
@@ -184,12 +184,19 @@ networking and subprocesses.
   to a temporary copy of wasm2go. Those functions retain their Go implementations.
   The shared module cache remains unchanged.
 - pack.py keeps assembly for chunks containing Go functions of at least 100,000
-  source bytes, reducing wrapper overhead for small functions. Other architectures
-  use Go throughout. Six chains of blank imports allow parallel compilation while
+  source bytes. On arm64 with Go 1.27 or newer, three frequently used
+  chunks (p2, p3, p7) use the Go implementation for faster WordPress
+  execution. amd64 and older arm64 compilers retain the assembly paths.
+  Other architectures use Go throughout. Six chains of blank imports allow parallel compilation while
   preserving linkname calls. Use `go build -p 2` to limit compiler concurrency.
 - Following [go-python's standard library loader](https://github.com/goccy/go-python/blob/main/fs/stdlib.go),
   the package embeds a compressed initial memory image. It decompresses once per
   process and copies the image into each instance.
+- The generated Go runtime recycles a cleared indirect function table on
+  release. Modules initialize every entry and own independent linear memory.
+  The generated filesystem helpers accept owned file buffers and index the
+  metadata of read-only trees. These packaging changes leave the WASI binary
+  and browser builds unchanged.
 - Generating code for two architectures can take several minutes and several GiB
   of memory. Users of go-php can skip generation.
 

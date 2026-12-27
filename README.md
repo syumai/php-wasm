@@ -11,7 +11,7 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (11,160,926 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (11,904,444 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -159,9 +159,19 @@ The WASI build includes ext/filter for request validation. PHP temporary files
 in a writable guest directory use exclusive creation with PHP's random prefix.
 The WASI build includes filter, mbstring (without mbregex), sessions, Phar,
 zlib, DOM, SimpleXML, XML, XMLReader, XMLWriter, BCMath and GD. GD includes
-PNG support. The build scripts fetch and verify libxml2 2.15.4, zlib 1.4
+PNG and FreeType support. The build scripts fetch and verify libxml2 2.15.4, zlib 1.4
 and libpng 1.6.59 and compile them with the WASI SDK. DNS record constants
 are available for offline processing. DNS lookups are unavailable.
+
+[font-password.sh](font-password.sh) verifies and builds FreeType 2.15.0
+and the Argon2 reference implementation (20190702) for WASI.
+GD can measure and draw text with imageftbbox() and imagettftext().
+Supply a font file in the guest filesystem and pass its guest path to GD.
+The runtime does not bundle fonts.
+
+PHP's password API supports PASSWORD_ARGON2I and PASSWORD_ARGON2ID.
+The single-threaded WASI build processes lanes sequentially, preserving
+the requested parallelism parameter in the encoded hash.
 
 The WASI build also includes PDO with SQLite 3.55.0 and the PHP OpenSSL
 extension linked against OpenSSL 3.5.10. [extensions.sh](extensions.sh)
@@ -198,7 +208,7 @@ networking and subprocesses.
   The shared module cache remains unchanged.
 - pack.py keeps assembly for chunks containing Go functions of at least 100,000
   source bytes. On arm64 with Go 1.27 or newer, three frequently used
-  chunks (p2, p4, p18) use the Go implementation for faster WordPress
+  chunks (p2, p11, p19) use the Go implementation for faster WordPress
   execution. amd64 and older arm64 compilers retain the assembly paths.
   Other architectures use Go throughout. Six chains of blank imports allow parallel compilation while
   preserving linkname calls. Use `go build -p 2` to limit compiler concurrency.
@@ -282,3 +292,8 @@ console.log((await run('Total <?= 6 * 7 ?>')).stdout);
 
 This product includes PHP software, freely available from https://www.php.net/.
 See NOTICE.php.txt and the LICENSE.* files for third-party notices.
+
+Portions of this software are copyright © 2026 The FreeType Project
+(https://freetype.org). All rights reserved. This software is based in
+part on the work of the FreeType Team. See the [FreeType license](LICENSE.freetype)
+and the [Argon2 license](LICENSE.argon2).

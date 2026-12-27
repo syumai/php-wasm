@@ -23,6 +23,18 @@ assert.equal(run('<?php exit;').status, 0);
 
 const ok = (stdout = '') => ({status: 0, stdout, stderr: ''});
 const extensions = `
+if (!gd_info()['FreeType Support'] || !function_exists('imageftbbox') || !function_exists('imagettftext')) {
+    throw new Exception('Missing FreeType support');
+}
+foreach ([PASSWORD_ARGON2I, PASSWORD_ARGON2ID] as $algorithm) {
+    $options = ['memory_cost'=>1024, 'time_cost'=>2, 'threads'=>2];
+    $hash = password_hash('fixture', $algorithm, $options);
+    if (!password_verify('fixture', $hash) || password_verify('other', $hash)
+        || password_needs_rehash($hash, $algorithm, $options)
+        || password_get_info($hash)['options'] != $options) {
+        throw new Exception('Argon2 round trip failed');
+    }
+}
 $db = new PDO('sqlite::memory:');
 $db->exec('CREATE TABLE posts(id INTEGER PRIMARY KEY, title TEXT UNIQUE)');
 $stmt = $db->prepare('INSERT INTO posts(title) VALUES (?)');

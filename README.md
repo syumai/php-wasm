@@ -87,8 +87,23 @@ protoc-gen-wasmify-go, WASI SDK 31 and buf under .wasmify. They reuse buf if ava
 
 ### Updating the runtime
 
-After generation, run `make sync-runtime verify-runtime` to update and
-check a sibling phpwasm2go checkout. Set `PHPWASM2GO` to use another path.
+For a published translation, use the [versioned releases](https://github.com/syumai/php-wasm/releases).
+[release.yml](.github/workflows/release.yml) generates the Go translation from
+the pinned WASI reactor and publishes the following files on version tags.
+
+| Asset | Consumer |
+| --- | --- |
+| `php_wasm2go.tar.gz` | Generated files for the root of phpwasm2go |
+| `php_wasm2go.sha256` | Checksums for all files in that archive |
+| `php_wasm2go.go` | Service bridge for `go-php/internal/php.go` |
+| `php_wasm2go.sigstore.json` | GitHub build provenance for the three assets above |
+
+In phpwasm2go, use `make bundle PHP_WASM_VERSION=<tag>` and `make build`.
+The archive and checksum manifest have a shared attestation. This covers
+the translation step. The original WASI reactor is a separate, pinned input.
+
+For local development, run `make sync-runtime verify-runtime` after
+generation to update and check a sibling phpwasm2go checkout. Set `PHPWASM2GO` to use another path.
 The runtime manifest covers generated code, the input digest, the license
 guide and the combined notices. See the [go-php maintenance guide](https://github.com/syumai/go-php/blob/main/docs/development.md)
 for testing the bridge and runtime together before publication.

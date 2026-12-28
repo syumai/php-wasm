@@ -1,24 +1,33 @@
 .PHONY: all tools wasm generate go test browser
 all: go test
 
+.PHONY: fetch fetch-wasi
+fetch:
+	python3 fetch.py wasi browser
+
+fetch-wasi:
+	python3 fetch.py wasi
+
 tools:
 	bash tools.sh
 
 wasm: tools
 	bash source.sh
 
-# Regenerate Go from the checked-in WASI reactor and service definition.
-generate: tools
+# Regenerate Go from the released WASI reactor and service definition.
+generate: tools fetch-wasi
 	node wasi-test.mjs
 	bash generator.sh
 	rm -rf build/internal
-	PATH="$(CURDIR)/.wasmify:$$PATH" WASM2GO_STEP_BUDGET=1 buf generate --timeout 0
+	PATH="$(CURDIR)/.wasmify:$$PATH" WASM2GO_STEP_BUDGET=1 \
+		WASM2GO_IMPORT_PATH=github.com/syumai/go-php/internal/internal/wasm2go \
+		buf generate --timeout 0
 	python3 pack.py
 
 go: wasm
 	$(MAKE) generate
 
-test:
+test: fetch
 	python3 -m unittest test_distribution
 	node wasi-test.mjs
 	node --test test.mjs
@@ -28,11 +37,11 @@ browser:
 	python3 build.py
 
 .PHONY: bench
-bench:
+bench: fetch-wasi
 	node bench.mjs
 
 .PHONY: bench-compare
-bench-compare:
+bench-compare: fetch-wasi
 	$(MAKE) -C ../go-php bench-compare
 
 .PHONY: notices sources
@@ -44,9 +53,14 @@ sources:
 	python3 distribution.py sources
 
 .PHONY: dist dist-go
-dist:
+dist: fetch
 	python3 distribution.py --bundle wasi
 	python3 distribution.py --bundle browser
 
 dist-go:
 	python3 distribution.py --bundle wasm2go
+
+PHPWASM2GO ?= ../phpwasm2go
+.PHONY: sync-runtime verify-runtime
+sync-runtime verify-runtime:
+	python3 runtime.py $(@:-runtime=) "$(PHPWASM2GO)"

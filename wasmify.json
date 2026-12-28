@@ -38,7 +38,7 @@
       "binding.cc"
     ],
     "GoPackage": "github.com/syumai/go-php/internal;internal",
-    "Wasm2GoImportPath": "github.com/syumai/go-php/internal/internal/wasm2go",
+    "Wasm2GoImportPath": "github.com/syumai/phpwasm2go",
     "StackSize": 8388608,
     "ExportFunctions": [
       "php_new",

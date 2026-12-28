@@ -25,14 +25,21 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI API and
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
 | `php.wasm`, `loader.mjs` | `make browser` | Separate Emscripten build for the browser |
 
-The WASI reactor, service definition and browser files are checked in.
-The generated Go packages are published in go-php.
+The repository contains the build recipe and service definition. Run
+`make fetch` to restore missing files from the [pinned release](https://github.com/syumai/php-wasm/releases/tag/php-8.6.1-1).
+The downloader checks both the archives and their payloads against
+[release.sha256](release.sha256). It preserves existing local builds.
+Run `make test` for both targets or `make fetch-wasi` for WASI alone.
+
+[phpwasm2go](https://github.com/syumai/phpwasm2go) publishes the translated
+runtime. [go-php](https://github.com/syumai/go-php) provides the API and
+CLI and imports the runtime through Go Modules.
 
 ## Distribution archives
 
 ```sh
-make dist              # Package the checked-in WASI and browser builds
-make generate          # Translate the checked-in WASI reactor to Go
+make dist              # Package the released WASI and browser builds
+make generate          # Translate the released WASI reactor to Go
 make dist-go           # Package the generated Go files
 ```
 
@@ -62,7 +69,7 @@ See [source delivery](DISTRIBUTION.md) before redistribution.
 ## Building locally
 
 ```sh
-make test       # Run the bundled WASI and browser builds under Node.js
+make test       # Run the WASI and browser builds under Node.js
 make go         # Build PHP from source and generate Go packages
 ```
 
@@ -74,9 +81,17 @@ protoc-gen-wasmify-go, WASI SDK 31 and buf under .wasmify. They reuse buf if ava
 | Command | Output |
 | --- | --- |
 | `make wasm` | Build php-wasi.wasm and proto/ from source and run the WASI smoke test |
-| `make generate` | Generate build/internal/ from the checked-in reactor and service definitions |
+| `make generate` | Generate build/internal/ from the released reactor and service definitions |
 | `make go` | Run both steps in order |
-| `make -C ../go-php sync test` | Copy generated packages into a sibling go-php checkout and test with cgo disabled |
+| `make -C ../go-php sync test` | Copy the service bridge into go-php and test against its pinned runtime |
+
+### Updating the runtime
+
+After generation, run `make sync-runtime verify-runtime` to update and
+check a sibling phpwasm2go checkout. Set `PHPWASM2GO` to use another path.
+The runtime manifest covers generated code, the input digest, the license
+guide and the combined notices. See the [go-php maintenance guide](https://github.com/syumai/go-php/blob/main/docs/development.md)
+for testing the bridge and runtime together before publication.
 
 ### Build pipeline
 
@@ -100,6 +115,9 @@ A small embedding interface defines the service. The public Go API lives in go-p
 5. `buf generate` runs protoc-gen-wasmify-go with runtime=wasm2go.
    WASM2GO_STEP_BUDGET=1 enables interruption. build/internal/php.go contains
    the service binding. build/internal/internal/wasm2go contains code and initial data.
+   The generator uses a temporary import path with a hyphen to keep Go
+   forwarding functions between assembly and pure Go packages. The packer
+   rewrites the imports and linker references to `github.com/syumai/phpwasm2go`.
 
 ## Stateful PHP evaluation
 
@@ -215,7 +233,7 @@ The build does not include a MySQL driver.
 
 OpenSSL uses WASI random_get for entropy. The WASI port omits socket
 transports and provides a built-in request configuration for key generation
-when no configuration is specified. The [OpenSSL license](LICENSE.openssl)
+when no configuration is specified. The [OpenSSL license](distribution/licenses/LICENSE.openssl)
 applies to the modified OpenSSL library. SQLite is in the public domain.
 These extensions are specific to the WASI target.
 
@@ -328,20 +346,19 @@ console.log((await run('Total <?= 6 * 7 ?>')).stdout);
 - **Original php-wasm code** is licensed under [MIT](LICENSE). This covers
   the build scripts, embedding code and tests written for this project.
 - **The WASI reactor and its Go translation** contain PHP 8.6.1 and Zend
-  under the [BSD 3-Clause terms](LICENSE.php). See [PHP notices](NOTICE.php.txt)
-  and the [runtime inventory](NOTICE.runtime.txt) for bundled components.
-  The build includes [GNU MP](LICENSE.gmp) under LGPLv3 or later,
-  [libmbfl](LICENSE.libmbfl) and [libbcmath](LICENSE.libbcmath).
+  under the [BSD 3-Clause terms](distribution/licenses/LICENSE.php). See [PHP notices](distribution/licenses/NOTICE.php.txt)
+  and the [runtime inventory](distribution/licenses/NOTICE.runtime.txt) for bundled components.
+  The build includes [GNU MP](distribution/licenses/LICENSE.gmp) under LGPLv3 or later,
+  [libmbfl](distribution/licenses/LICENSE.libmbfl) and [libbcmath](distribution/licenses/LICENSE.libbcmath).
 - **The browser build** uses an Emscripten module identifying itself as
-  PHP 8.6.2-dev. See the [Playground license](LICENSE.playground) and
+  PHP 8.6.2-dev. See the [Playground license](distribution/licenses/LICENSE.playground) and
   [browser notices](browser-notices/NOTICE.txt). Its build inputs and
   library versions differ from the WASI target.
 
 ### Using php-wasm in your own project
 
-- **Sharing sources.** A checkout includes both compiled Wasm modules.
-  Retain the applicable copyright notices, permissions and disclaimers.
-  If you redistribute the checkout, account for the binaries too.
+- **Sharing sources.** Retain the applicable copyright notices,
+  permissions and disclaimers. The compiled modules are release assets.
 - **Shipping Wasm or generated Go.** Use the matching [distribution archive](#distribution-archives).
   Preserve its license files and notices. Provide the corresponding sources
   and materials needed to rebuild with modified libraries. For WASI, use
@@ -357,9 +374,9 @@ for source delivery and relinking. The license texts govern. This summary
 is not legal advice.
 
 This product includes PHP software, freely available from https://www.php.net/.
-See NOTICE.php.txt and the LICENSE.* files for third-party notices.
+See [the component texts](distribution/licenses) for third-party notices.
 
 Portions of this software are copyright © 2026 The FreeType Project
 (https://freetype.org). All rights reserved. This software is based in
-part on the work of the FreeType Team. See the [FreeType license](LICENSE.freetype)
-and the [Argon2 license](LICENSE.argon2).
+part on the work of the FreeType Team. See the [FreeType license](distribution/licenses/LICENSE.freetype)
+and the [Argon2 license](distribution/licenses/LICENSE.argon2).

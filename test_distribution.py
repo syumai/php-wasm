@@ -3,7 +3,7 @@
 from pathlib import Path
 import unittest
 
-from distribution import bundle_files, notices
+from distribution import bundle_files, notices, original
 
 
 class DistributionTest(unittest.TestCase):
@@ -13,9 +13,13 @@ class DistributionTest(unittest.TestCase):
             files = notices(target)
             self.assertEqual(len(files), len(set(files)))
             for path in files:
-                self.assertTrue(path.read_bytes().strip(), str(path))
-            covered.update(files)
-        for folder in (Path("."), Path("browser-notices")):
+                self.assertTrue(original(path).read_bytes().strip(), str(path))
+            covered.update(map(original, files))
+        for folder in (
+            Path("."),
+            Path("distribution/licenses"),
+            Path("browser-notices"),
+        ):
             for pattern in ("LICENSE*", "NOTICE*"):
                 self.assertFalse(set(folder.glob(pattern)) - covered)
 
@@ -34,7 +38,10 @@ class DistributionTest(unittest.TestCase):
     def test_target_licenses(self):
         wasi = set(notices("wasi"))
         browser = set(notices("browser"))
-        self.assertEqual(set(notices("wasm2go")), wasi | {Path("LICENSE.wasm2go")})
+        self.assertEqual(
+            set(notices("wasm2go")),
+            wasi | {Path("LICENSE.wasm2go"), Path("LICENSE.golang")},
+        )
         for name in (
             "LICENSE",
             "LICENSE.php",

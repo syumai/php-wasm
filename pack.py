@@ -126,3 +126,12 @@ for i, fn in [(3, 672), (15, 648), (25, 4881)]:
         if not src.startswith(f"//go:build {tag}\n"):
             raise ValueError(f"unexpected build constraint in {path}")
         path.write_text(f"//go:build {new_tag}\n" + src.split("\n", 1)[1])
+
+# The generator uses a staging import path with a hyphen (see Makefile).
+# This selects Go forwarders for cross-package calls. Direct ABI0 assembly
+# calls cannot target the chunks converted to pure Go by this packer.
+runtime = b"github.com/syumai/phpwasm2go"
+for path in root.parent.parent.rglob("*.go"):
+    data = path.read_bytes()
+    if prefix.encode() in data:
+        path.write_bytes(data.replace(prefix.encode(), runtime))

@@ -6,7 +6,7 @@ option go_package = "github.com/syumai/go-php/internal;internal";
 
 import "wasmify/options.proto";
 
-option (wasmify.wasm2go_package) = "github.com/syumai/go-php/internal/internal/wasm2go";
+option (wasmify.wasm2go_package) = "github.com/syumai/phpwasm2go";
 
 message PhpCloseRequest {
   uint64 h = 1;

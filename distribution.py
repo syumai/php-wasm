@@ -13,6 +13,12 @@ WASI = "argon2 freetype gmp gpl3 icu libcxx libcxxabi libpng libxml2 openssl was
 BROWSER = "emscripten libpng libxml2 libzip openssl zlib"
 
 
+def original(path):
+    if path.parent == Path(".") and path.name.startswith(("LICENSE.", "NOTICE.")):
+        return Path("distribution/licenses") / path
+    return path
+
+
 def notices(target):
     files = [Path("LICENSE"), Path("NOTICE.php.txt"), Path("DISTRIBUTION.md")]
     files += [Path("LICENSE." + name) for name in COMMON.split()]
@@ -23,14 +29,14 @@ def notices(target):
         files.append(Path("NOTICE.runtime.txt"))
         files += [Path("LICENSE." + name) for name in WASI.split()]
         if target == "wasm2go":
-            files.append(Path("LICENSE.wasm2go"))
+            files.extend([Path("LICENSE.wasm2go"), Path("LICENSE.golang")])
     return files
 
 
 def bundle_files(target):
     files = {"LICENSE": Path("distribution") / target / "LICENSE"}
     for path in notices(target):
-        files["LICENSE.MIT" if path.name == "LICENSE" else str(path)] = path
+        files["LICENSE.MIT" if path.name == "LICENSE" else str(path)] = original(path)
     if target == "wasm2go":
         root = OUT / "internal"
         for required in (
@@ -99,7 +105,7 @@ def sources():
     with tarfile.open(archive, "w:gz", compresslevel=1) as tar:
         # Keep the repository names so unpacking recipe.tar preserves these texts.
         for path in notices("wasm2go"):
-            tar.add(path, recursive=False)
+            tar.add(original(path), arcname=str(path), recursive=False)
         tar.add(OUT / "recipe.tar", "recipe.tar")
         for row in Path("source-archives.sha256").read_text().splitlines():
             name = row.split()[1]
@@ -121,7 +127,11 @@ def main():
         dest = OUT / (args.target + "-notices.txt")
         with dest.open("wb") as f:
             for path in notices(args.target):
-                f.write(f"===== {path} =====\n".encode() + path.read_bytes() + b"\n")
+                f.write(
+                    f"===== {path} =====\n".encode()
+                    + original(path).read_bytes()
+                    + b"\n"
+                )
         print(dest)
 
 

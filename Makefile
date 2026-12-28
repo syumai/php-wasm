@@ -78,3 +78,12 @@ core: tools
 	bash source.sh core
 	bash generator.sh
 	bash core.sh
+
+.PHONY: pecl pecl-translate
+pecl: wasm
+	$(MAKE) pecl-translate
+
+pecl-translate:
+	python3 pecl/build.py
+	bash generator.sh
+	bash pecl/translate.sh

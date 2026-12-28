@@ -426,3 +426,10 @@ The [go-php](https://github.com/syumai/go-php) builder selects the
 matching prerelease and supplies the optional Go functions. Test both
 the positive cases and the absence of optional modules with its
 `scripts/test-purego.sh`.
+
+## PECL extensions
+
+[The PECL build](pecl) links the unmodified C sources of igbinary,
+msgpack, ds, redis, brotli and timezonedb into the full WASI reactor.
+Run `make pecl` to generate and test the separate translation.
+Redis support covers local client operations only.

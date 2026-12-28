@@ -114,7 +114,7 @@ var functionTables = sync.Pool{{New: func() any {{ return new(functionTable) }}}
 # The scanner, parser and compiler are hot on every uncached WordPress
 # request. Let the arm64 Go 1.27+ compiler optimize these chunks at build
 # time. Keep precompiled code for older, slower compiler versions.
-for i, fn in ([] if core else [(3, 672), (16, 648), (25, 4883)]):
+for i, fn in ([] if core or "--pecl" in sys.argv else [(3, 672), (16, 648), (25, 4883)]):
     chunk = root / f"p{i}"
     if f"func Fn{fn}(" not in (chunk / f"p{i}_pure.go").read_text():
         raise ValueError(f"check the PHP hot functions in {chunk}")

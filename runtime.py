@@ -12,9 +12,15 @@ from distribution import OUT, notices, original
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("command", choices=["sync", "verify", "release"])
 parser.add_argument("module", type=Path, nargs="?")
-parser.add_argument("--core", action="store_true")
+profile = parser.add_mutually_exclusive_group()
+profile.add_argument("--core", action="store_true")
+profile.add_argument("--pecl", action="store_true")
 args = parser.parse_args()
 work = Path(".wasmify/core") if args.core else Path(".")
+if args.pecl:
+    if args.command == "release":
+        parser.error("use sync for the PECL runtime")
+    work = Path(".wasmify/pecl-full")
 module = args.module.resolve() if args.module else None
 if args.command != "release" and (
     not module
@@ -64,6 +70,17 @@ there. Review the source and relinking requirements before distribution.
             f.write(
                 f"===== {path} =====\n".encode() + original(path).read_bytes() + b"\n"
             )
+        if args.pecl:
+            from pecl.build import packages
+            f.write(b"\n===== PHP PECL source archives =====\n")
+            f.write(Path("pecl/packages.sha256").read_bytes())
+            for name, directory, archive, _ in packages():
+                terms = ["COPYING", "CREDITS"] if name == "igbinary" else ["LICENSE"]
+                if name == "brotli":
+                    terms.append("brotli/LICENSE")
+                for item in terms:
+                    f.write(f"\n===== {archive}/{item} =====\n".encode())
+                    f.write((directory / item).read_bytes() + b"\n")
     digest = hashlib.sha256((work / "php-wasi.wasm").read_bytes()).hexdigest()
     (stage / "php-wasi.sha256").write_text(digest + "  php-wasi.wasm\n")
     files = {p.relative_to(root): p for p in root.rglob("*") if p.is_file()}

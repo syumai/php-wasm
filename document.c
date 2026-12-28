@@ -96,6 +96,7 @@ static int start_request(void) {
     php_embed_module.ub_write = capture;
     php_embed_module.log_message = diagnostic;
     php_embed_module.php_ini_ignore = 1;
+    php_embed_module.phpinfo_as_text = getenv("GPHP_CLI") != NULL;
     if (getenv("GPHP_CLI")) php_embed_module.name = "cli";
     if (php_embed_init(1, argv) != SUCCESS) return 0;
 #ifdef __wasi__
@@ -104,8 +105,10 @@ static int start_request(void) {
     // Embed marks headers sent at startup. Frameworks such as Symfony
     // then skip the status line and all response headers. Our embedding
     // host reads the pending headers before shutdown.
-    if (!getenv("GPHP_CLI")) SG(headers_sent) = 0;
-    else CG(skip_shebang) = 1; // Composer bin proxies include CLI scripts.
+    SG(headers_sent) = 0;
+    // zend_eval_string bypasses php_execute_script's startup transition.
+    PG(during_request_startup) = 0;
+    if (getenv("GPHP_CLI")) CG(skip_shebang) = 1; // Composer bin proxies include CLI scripts.
     PG(log_errors) = 1;
     PG(display_errors) = 0;
     return 1;

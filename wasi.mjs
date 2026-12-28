@@ -40,8 +40,8 @@ function decode(bytes) {
 }
 
 // Low-level reactor API. Handles are local to the originating instance.
-export function createReactor() {
-  const wasi = new WASI({ version: 'preview1', returnOnExit: true });
+export function createReactor(env = {}) {
+  const wasi = new WASI({ version: 'preview1', returnOnExit: true, env });
   const instance = new WebAssembly.Instance(mod, wasi.getImportObject());
   wasi.initialize(instance);
   const { memory, wasm_init, wasm_alloc, wasm_free, w_0_0, w_0_1, w_0_2 } = instance.exports;
@@ -76,8 +76,8 @@ export function createReactor() {
   };
 }
 
-export function run(source) {
-  const php = createReactor();
+export function run(source, env = {}) {
+  const php = createReactor(env);
   const h = php.init();
   if (!h) return {status: 1, stdout: '', stderr: ''};
   const result = php.eval(h, '?>' + source);

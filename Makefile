@@ -72,3 +72,9 @@ sync-runtime verify-runtime:
 .PHONY: release
 release:
 	python3 runtime.py release
+
+.PHONY: core
+core: tools
+	bash source.sh core
+	bash generator.sh
+	bash core.sh

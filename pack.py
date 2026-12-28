@@ -1,8 +1,10 @@
 """Pack wasm2go's initial memory image. Fail on an unknown generator layout."""
 import gzip
+import sys
 import re
 from pathlib import Path
 
+core = "--core" in sys.argv
 root = Path("build/internal/internal/wasm2go")
 main = root / "wasm2go.go"
 image = root / "data.bin"
@@ -53,7 +55,7 @@ for i in range(count):
     pure = chunk / f"p{i}_pure.go"
     # Large functions cost most of the compile time. Assembly wrappers
     # around many small functions instead increase the linked text size.
-    if max(map(len, pure.read_bytes().split(b"\nfunc "))) < 100_000:
+    if core or max(map(len, pure.read_bytes().split(b"\nfunc "))) < 100_000:
         for pattern in ("*.s", "decls*.go"):
             for path in chunk.glob(pattern):
                 path.unlink()
@@ -112,7 +114,7 @@ var functionTables = sync.Pool{{New: func() any {{ return new(functionTable) }}}
 # The scanner, parser and compiler are hot on every uncached WordPress
 # request. Let the arm64 Go 1.27+ compiler optimize these chunks at build
 # time. Keep precompiled code for older, slower compiler versions.
-for i, fn in [(3, 672), (16, 648), (25, 4883)]:
+for i, fn in ([] if core else [(3, 672), (16, 648), (25, 4883)]):
     chunk = root / f"p{i}"
     if f"func Fn{fn}(" not in (chunk / f"p{i}_pure.go").read_text():
         raise ValueError(f"check the PHP hot functions in {chunk}")

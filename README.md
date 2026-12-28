@@ -403,3 +403,26 @@ Portions of this software are copyright © 2026 The FreeType Project
 (https://freetype.org). All rights reserved. This software is based in
 part on the work of the FreeType Team. See the [FreeType license](distribution/licenses/LICENSE.freetype)
 and the [Argon2 license](distribution/licenses/LICENSE.argon2).
+
+## PHP core for gphp -purego
+
+`make core` builds PHP with `--disable-all` in the separate
+`.wasmify/core` workspace. It skips the optional library builds and
+checks the list of remaining modules before translation. PHP and its
+required modules (including PCRE, hash, JSON and date) still originate
+in C. The packer retains the Go implementation of every translated chunk.
+This target does not change the default release artifacts.
+
+Use a separate checkout of the [core branch](https://github.com/syumai/phpwasm2go/tree/core)
+as the destination. The full and core modules have the same import path.
+
+```sh
+make core
+python3 runtime.py sync ../phpwasm2go-core --core
+python3 runtime.py verify ../phpwasm2go-core --core
+```
+
+The [go-php](https://github.com/syumai/go-php) builder selects the
+matching prerelease and supplies the optional Go functions. Test both
+the positive cases and the absence of optional modules with its
+`scripts/test-purego.sh`.

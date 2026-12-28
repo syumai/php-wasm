@@ -12,7 +12,9 @@ from distribution import OUT, notices, original
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("command", choices=["sync", "verify", "release"])
 parser.add_argument("module", type=Path, nargs="?")
+parser.add_argument("--core", action="store_true")
 args = parser.parse_args()
+work = Path(".wasmify/core") if args.core else Path(".")
 module = args.module.resolve() if args.module else None
 if args.command != "release" and (
     not module
@@ -20,17 +22,34 @@ if args.command != "release" and (
     != "module github.com/syumai/phpwasm2go"
 ):
     parser.error("expected a phpwasm2go checkout")
-root = OUT / "internal/internal/wasm2go"
+root = work / OUT / "internal/internal/wasm2go"
 if (
     not (root / "data.bin.gz").is_file()
     or b"github.com/syumai/phpwasm2go/base" not in (root / "wasm2go.go").read_bytes()
 ):
     parser.error("run make generate first")
 
+if args.core and any(root.rglob("*.s")):
+    parser.error("unexpected assembly in core translation")
+
 with tempfile.TemporaryDirectory() as tmp:
     stage = Path(tmp)
     license_file = stage / "LICENSE"
-    license_file.write_text("""PHP 8.6.1 translated to Go
+    components = notices("wasm2go")
+    if args.core:
+        components = [Path("LICENSE"), Path("NOTICE.php.txt")]
+        components += [Path("LICENSE." + name) for name in
+                       "php lexbor libavifinfo uriparser compiler-rt wasi-libc libcxx libcxxabi wasmify wasm2go golang".split()]
+        license_file.write_text("""PHP 8.6.1 core translated to Go
+
+This product includes PHP software, freely available from https://www.php.net/.
+The core profile uses the WASI adaptations from php-wasm without optional
+extensions. See THIRD_PARTY_NOTICES for component licenses and MIT terms
+for the original build code. The upstream PHP notices cover the full source tree.
+
+""" + original(Path("LICENSE.php")).read_text())
+    else:
+        license_file.write_text("""PHP 8.6.1 translated to Go
 
 The generated interpreter and initial memory image derive from PHP and
 Zend and include third-party extensions and libraries. The PHP and Zend
@@ -41,13 +60,15 @@ there. Review the source and relinking requirements before distribution.
 
 """ + original(Path("LICENSE.php")).read_text())
     with (stage / "THIRD_PARTY_NOTICES").open("wb") as f:
-        for path in notices("wasm2go"):
+        for path in components:
             f.write(
                 f"===== {path} =====\n".encode() + original(path).read_bytes() + b"\n"
             )
-    digest = hashlib.sha256(Path("php-wasi.wasm").read_bytes()).hexdigest()
+    digest = hashlib.sha256((work / "php-wasi.wasm").read_bytes()).hexdigest()
     (stage / "php-wasi.sha256").write_text(digest + "  php-wasi.wasm\n")
     files = {p.relative_to(root): p for p in root.rglob("*") if p.is_file()}
+    if args.core:
+        (stage / "profile.go").write_text("package wasm2go\n\n// CoreOnly identifies the interpreter built without optional PHP extensions.\nconst CoreOnly = true\n")
     files.update({Path(p.name): p for p in stage.iterdir()})
     # Only remove obsolete files previously recorded in the generated manifest.
     label = "php_wasm2go.sha256"
@@ -69,6 +90,8 @@ there. Review the source and relinking requirements before distribution.
 
     checks = "".join(f"{sha(files[name])}  {name}\n" for name in sorted(files))
     if args.command == "release":
+        if args.core:
+            parser.error("use sync for the core runtime")
         import tarfile
 
         out = OUT / "release"

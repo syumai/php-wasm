@@ -21,9 +21,10 @@ source = source.replace(initializer, initializer + "\n\twasm2goData_data_bin := 
 raw = image.read_bytes()
 offsets = [0]
 block = 2 << 20
+# Python 3.15 changed the default level. Pin it so the image and offsets match CI.
 with image.with_suffix(".bin.gz").open("wb") as dst:
     for start in range(0, len(raw), block):
-        with gzip.GzipFile(filename="", mode="wb", fileobj=dst, mtime=0) as packed:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=dst, mtime=0, compresslevel=9) as packed:
             packed.write(raw[start:start + block])
         offsets.append(dst.tell())
 main.write_text(source)

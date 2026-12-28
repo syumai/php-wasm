@@ -1,0 +1,22 @@
+Browser target only (php.wasm, loader.mjs, php.mjs)
+
+Based on glassmonkey/php-playground at ac012dee580d831af344d0c2288d9aeb80fab145
+https://github.com/glassmonkey/php-playground/tree/ac012dee580d831af344d0c2288d9aeb80fab145
+The PHP 8.6.2-dev Emscripten module has modified linear memory bounds and
+was optimized with Binaryen. This is a separate artifact from the WASI runtime.
+
+This product includes PHP software, freely available from https://www.php.net/.
+This product includes software developed by the OpenSSL Project for use in
+the OpenSSL Toolkit (http://www.openssl.org/).
+This product includes cryptographic software written by Eric Young
+(eay@cryptsoft.com). This product includes software written by Tim Hudson
+(tjh@cryptsoft.com).
+
+The upstream build recipe and runtime identify Emscripten 6.0.13, OpenSSL
+1.1.1w, libxml2 2.9.10, libzip 1.9.2, libpng 1.6.39 and zlib 1.3.2.
+SQLite 3.40.1 is in the public domain. PHP includes libmbfl and libbcmath.
+Review the LGPL source and relinking duties in DISTRIBUTION.md for these
+components. Obtain matching browser sources and build inputs separately
+from the Playground revision. The WASI source bundle does not rebuild it.
+Verify the precise PHP development revision and bundled notices with the
+upstream build before redistribution. This inventory uses the prebuilt module.

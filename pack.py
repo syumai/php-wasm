@@ -16,12 +16,22 @@ if source.count(declaration) != 1 or source.count(initializer) != 1:
 # Inflate lazily and only once, including when Run is called concurrently.
 source = source.replace(declaration, "//go:embed data.bin.gz\nvar compressedImage []byte")
 source = source.replace(initializer, initializer + "\n\twasm2goData_data_bin := initialImage()")
+# ICU adds a large read-only data archive. Independent gzip members let
+# the Go loader inflate disjoint regions concurrently on the first request.
+raw = image.read_bytes()
+offsets = [0]
+block = 2 << 20
 with image.with_suffix(".bin.gz").open("wb") as dst:
-    with gzip.GzipFile(filename="", mode="wb", fileobj=dst, mtime=0) as packed:
-        packed.write(image.read_bytes())
+    for start in range(0, len(raw), block):
+        with gzip.GzipFile(filename="", mode="wb", fileobj=dst, mtime=0) as packed:
+            packed.write(raw[start:start + block])
+        offsets.append(dst.tell())
 main.write_text(source)
 image.unlink()
-(root / "image.go").write_bytes(Path("image.go.in").read_bytes())
+loader = Path("image.go.in").read_text()
+loader += f"\nconst imageSize = {len(raw)}\nconst imageBlock = {block}\n"
+loader += "var imageOffsets = [...]int{" + ", ".join(map(str, offsets)) + "}\n"
+(root / "image.go").write_text(loader)
 
 # wasm2go v0.9.1 emits one chain of blank imports, independently of the
 # actual calls (//go:linkname). Split it into six chains to bound compiler
@@ -101,7 +111,7 @@ var functionTables = sync.Pool{{New: func() any {{ return new(functionTable) }}}
 # The scanner, parser and compiler are hot on every uncached WordPress
 # request. Let the arm64 Go 1.27+ compiler optimize these chunks at build
 # time. Keep precompiled code for older, slower compiler versions.
-for i, fn in [(2, 654), (11, 630), (19, 4865)]:
+for i, fn in [(3, 672), (15, 648), (25, 4881)]:
     chunk = root / f"p{i}"
     if f"func Fn{fn}(" not in (chunk / f"p{i}_pure.go").read_text():
         raise ValueError(f"check the PHP hot functions in {chunk}")

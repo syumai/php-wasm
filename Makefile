@@ -33,3 +33,11 @@ bench:
 .PHONY: bench-compare
 bench-compare:
 	$(MAKE) -C ../go-php bench-compare
+
+.PHONY: notices sources
+notices:
+	python3 distribution.py wasi
+	python3 distribution.py browser
+
+sources:
+	python3 distribution.py sources

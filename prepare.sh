@@ -2,6 +2,8 @@ set -eu
 cd php-src
 sed -nE '/^(PHP_(SAPI|GLOBAL)_OBJS|INCLUDES|CFLAGS_CLEAN|COMMON_FLAGS|CPPFLAGS) =/p' Makefile > Wasi.objects
 sed -E 's/\$\(LIBTOOL\) --tag=CC --mode=compile //;s/\.lo([ :]|$)/.o\1/g;s/ -MMD .*//;/^-include/d' Makefile.objects >> Wasi.objects
+# PHP intl is C++17. Reuse the WASI C flags for its C++ sources.
+sed -i.bak -E 's/\$\(LIBTOOL\) --tag=CXX --mode=compile //;s/\$\(CXXFLAGS_CLEAN\)/$(CFLAGS_CLEAN) -std=c++17 -fno-exceptions/g' Wasi.objects
 # WASI libc implements only the two time fields in struct rusage.
 sed -i.bak 's/#elif !defined(_OSD_POSIX) \&\& !defined(__HAIKU__)/#elif !defined(__wasi__)/' ext/standard/microtime.c
 sed -i.bak '/phpext_opcache_ptr/d' main/internal_functions.c
@@ -60,7 +62,11 @@ body = s.index("{", start)
 end = s.index("\n}", body)
 s = s[:body] + """{
     void *ptr = NULL;
-    return posix_memalign(&ptr, alignment, size) ? NULL : ptr;""" + s[end:]
+    if (posix_memalign(&ptr, alignment, size)) return NULL;
+    /* Anonymous mmap starts zeroed. Reused libc chunks may retain stale
+       Zend freelists and page maps across reactor initializations. */
+    if (size == ZEND_MM_CHUNK_SIZE) memset(ptr, 0, sizeof(zend_mm_chunk));
+    return ptr;""" + s[end:]
 s = s.replace("\tzend_mm_munmap(addr, size);", "\tfree(addr);")
 s = s.replace("\tzend_mm_munmap((char*)addr + new_size, old_size - new_size);\n\treturn 1;", "\treturn 0;")
 p.write_text(s)
@@ -72,7 +78,9 @@ python3 "$root/patch_partial.py"
 # Keep build host details out of php_uname() and phpinfo().
 sed -i.bak -E 's/^#define (PHP_BUILD_SYSTEM|PHP_UNAME) .*/#define \1 "WASI wasm32"/' main/php_config.h
 sed -i.bak -E 's/--build=[^'\'']+/--build=host/' main/build-defs.h
-echo 'void syslog(int, const char *, ...);' >> main/php_config.h
+echo '#ifndef __cplusplus
+void syslog(int, const char *, ...);
+#endif' >> main/php_config.h
 # Reject Fiber::start before Zend tries to allocate protected stack pages.
 sed -i.bak '/context->stack = zend_fiber_stack_allocate(stack_size);/i\
     zend_error_noreturn(E_ERROR, "Fibers are not supported in this build");
@@ -104,4 +112,6 @@ sed -i.bak '/^#if defined(PHP_WIN32) || (defined(HAVE_DNS_SEARCH_FUNC) \&\& defi
 sed -i.bak '/REGISTER_LONG_CONSTANT("CRYPT_SHA512"/,/REGISTER_LONG_CONSTANT("DNS_ALL"/s/^#if /#if defined(__wasi__) || /' ext/standard/basic_functions_arginfo.h
 # GD needs a seekable temporary stream when compressing BMP output.
 sed -i.bak 's/= tmpfile())/= php_wasi_tmpfile())/' ext/gd/libgd/gd_bmp.c
-echo 'extern struct _IO_FILE *php_wasi_tmpfile(void);' >> main/php_config.h
+echo '#ifndef __cplusplus
+extern struct _IO_FILE *php_wasi_tmpfile(void);
+#endif' >> main/php_config.h

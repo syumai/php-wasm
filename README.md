@@ -11,7 +11,7 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (11,904,444 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (45,500,358 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
@@ -163,6 +163,12 @@ PNG and FreeType support. The build scripts fetch and verify libxml2 2.15.4, zli
 and libpng 1.6.59 and compile them with the WASI SDK. DNS record constants
 are available for offline processing. DNS lookups are unavailable.
 
+[intl-gmp.sh](intl-gmp.sh) builds GNU MP 6.3.0 and ICU4C 76.1 for
+PHP's gmp and intl extensions. The WASI reactor includes the complete
+little-endian ICU data archive. Each reactor uses a single thread and its
+own ICU state. The generated Go loader decompresses the initial memory
+image in parallel on first use.
+
 [font-password.sh](font-password.sh) verifies and builds FreeType 2.15.0
 and the Argon2 reference implementation (20190702) for WASI.
 GD can measure and draw text with imageftbbox() and imagettftext().
@@ -208,7 +214,7 @@ networking and subprocesses.
   The shared module cache remains unchanged.
 - pack.py keeps assembly for chunks containing Go functions of at least 100,000
   source bytes. On arm64 with Go 1.27 or newer, three frequently used
-  chunks (p2, p11, p19) use the Go implementation for faster WordPress
+  chunks (p3, p15, p25) use the Go implementation for faster WordPress
   execution. amd64 and older arm64 compilers retain the assembly paths.
   Other architectures use Go throughout. Six chains of blank imports allow parallel compilation while
   preserving linkname calls. Use `go build -p 2` to limit compiler concurrency.
@@ -288,7 +294,24 @@ import { run } from './php.mjs';
 console.log((await run('Total <?= 6 * 7 ?>')).stdout);
 ```
 
-## License
+## Distribution and licenses
+
+Original project code is licensed under [MIT](LICENSE). Third-party
+components retain their own terms, including in generated code.
+
+Read [DISTRIBUTION.md](DISTRIBUTION.md) before shipping. The WASI reactor
+statically includes GNU MP under LGPLv3 or later, plus libmbfl and libbcmath.
+Notices are only one part of the distribution requirements.
+
+- `make notices` writes `build/wasi-notices.txt` and `build/browser-notices.txt`.
+  Use the report matching the artifact. The [browser inventory](browser-notices/NOTICE.txt)
+  describes the separate prebuilt Playground binary.
+- After `make go`, run `make sources` in a clean checkout. The output
+  `build/php-wasi-sources.tar.gz` contains verified upstream archives and
+  the tracked build recipe. Extract it into an empty directory, run
+  `tar xf recipe.tar`, then `make go`. Tool installation and Go module
+  downloads still require network access. Supply the matching Go code,
+  application and rebuild instructions separately.
 
 This product includes PHP software, freely available from https://www.php.net/.
 See NOTICE.php.txt and the LICENSE.* files for third-party notices.

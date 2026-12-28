@@ -11,6 +11,13 @@ bash zlib.sh
 bash libpng.sh
 bash extensions.sh
 bash font-password.sh
+bash intl-gmp.sh
+icu="$root/.wasmify/icu/source"
+gmp="$root/.wasmify/gmp-6.3.0"
+export GMP_CFLAGS="-I$gmp" GMP_LIBS="$gmp/.libs/libgmp.a"
+export ICU_CFLAGS="-I$icu/common -I$icu/i18n -DU_STATIC_IMPLEMENTATION -DUCONFIG_NO_FILE_IO=1" ICU_LIBS="$icu/libicu.a"
+mkdir -p "$icu/pkgconfig"
+printf 'Name: icu-uc\nDescription: ICU for WASI\nVersion: 76.1\n' >"$icu/pkgconfig/icu-uc.pc"
 ft="$root/.wasmify/freetype-2.15.0"
 argon="$root/.wasmify/phc-winner-argon2-20190702"
 export FREETYPE2_CFLAGS="-I$ft/include" FREETYPE2_LIBS="$ft/libfreetype.a"
@@ -20,8 +27,8 @@ ssl="$root/.wasmify/openssl-3.5.10"
 export SQLITE_CFLAGS="-I$sqlite" SQLITE_LIBS="$sqlite/libsqlite3.a"
 export OPENSSL_CFLAGS="-I$ssl/include" OPENSSL_LIBS="$ssl/libssl.a $ssl/libcrypto.a"
 export PKG_CONFIG_LIBDIR="$root/.wasmify/png/lib/pkgconfig:$root/.wasmify/libxml-2.15.4/lib/pkgconfig:$root/.wasmify/zlib/lib/pkgconfig"
-export PKG_CONFIG_PATH=""
-export WASMIFY_EXTRA_LDFLAGS="$root/.wasmify/libxml-2.15.4/lib/libxml2.a $root/.wasmify/png/lib/libpng16.a $root/.wasmify/zlib/lib/libz.a $SQLITE_LIBS $OPENSSL_LIBS $FREETYPE2_LIBS $ARGON2_LIBS"
+export PKG_CONFIG_PATH="$icu/pkgconfig"
+export WASMIFY_EXTRA_LDFLAGS="$root/.wasmify/libxml-2.15.4/lib/libxml2.a $root/.wasmify/png/lib/libpng16.a $root/.wasmify/zlib/lib/libz.a $SQLITE_LIBS $OPENSSL_LIBS $FREETYPE2_LIBS $ARGON2_LIBS $GMP_LIBS $ICU_LIBS -lc++ -lc++abi"
 
 archive=.wasmify/php-8.6.1.tar.xz
 if [ ! -f "$archive" ]; then

@@ -1,0 +1,36 @@
+PHP 8.6.1 with embedded extensions, WASI build
+
+This product includes PHP software, freely available from https://www.php.net/.
+The PHP Group and Zend notices and third-party component terms are in
+LICENSE.php and NOTICE.php.txt. PHP is adapted for a single-threaded WASI
+reactor. The build scripts document the changes. The bundled PHP notices
+also describe files outside the selected extension set.
+
+This build uses GNU MP 6.3.0 under the GNU Lesser General Public License
+version 3 or later. See LICENSE.gmp and LICENSE.gpl3. The library is
+compiled from unmodified upstream source without assembly.
+It also uses the PHP source tree's libbcmath and libmbfl. Preserve the
+individual file headers, including version 2 references, and the supplied
+LGPL 2.1 texts in LICENSE.libbcmath and LICENSE.libmbfl. See LICENSE.lgpl2
+for the earlier Library GPL text.
+libbcmath copyright (C) Free Software Foundation, Inc. and Philip A. Nelson.
+libmbfl copyright (c) 1998-2002 HappySize, Inc. and contributors.
+These libraries are provided without warranty. See DISTRIBUTION.md for
+source and relinking requirements.
+
+ICU4C 76.1 and its packaged Unicode and locale data are covered by
+LICENSE.icu, including third-party notices. ICU synchronization was adapted
+for single-threaded WASI. No system ICU data is needed.
+Portions of this software are copyright © 2026 The FreeType Project
+(https://freetype.org). All rights reserved. This build is based in part
+on the work of the FreeType Team.
+See LICENSE.freetype, LICENSE.argon2 (reference implementation 20190702,
+CC0 option), LICENSE.libpng (1.6.59), LICENSE.zlib (1.4), LICENSE.libxml2
+(2.15.4) and LICENSE.openssl (3.5.10, modified for WASI).
+SQLite 3.55.0 is in the public domain.
+The PHP source distribution includes Lexbor, uriparser and libavifinfo.
+See LICENSE.lexbor, LICENSE.uriparser and LICENSE.libavifinfo.
+
+Runtime support includes WASI SDK 31 components. See LICENSE.wasi-libc,
+LICENSE.compiler-rt, LICENSE.libcxx and LICENSE.libcxxabi.
+Wasmify v0.8.0 generates the bridge. See LICENSE.wasmify.

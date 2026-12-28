@@ -4,27 +4,40 @@ package wasm2go
 import (
 	"bytes"
 	"compress/gzip"
-	"encoding/binary"
 	"io"
+	"runtime"
 	"sync"
 )
 
 var initialImage = sync.OnceValue(func() []byte {
-	r, err := gzip.NewReader(bytes.NewReader(compressedImage))
+	data := make([]byte, imageSize)
+	workers := min(len(imageOffsets)-1, runtime.GOMAXPROCS(0), 8)
+	var wg sync.WaitGroup
+	for worker := range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := worker; i < len(imageOffsets)-1; i += workers {
+				start := i * imageBlock
+				inflate(data[start:min(start+imageBlock, imageSize)], compressedImage[imageOffsets[i]:imageOffsets[i+1]])
+			}
+		}()
+	}
+	wg.Wait()
+	return data
+})
+
+func inflate(dst, src []byte) {
+	r, err := gzip.NewReader(bytes.NewReader(src))
 	if err != nil {
 		panic(err)
 	}
 	defer r.Close()
-	// The generator writes one gzip member smaller than 4 GiB. ISIZE
-	// gives its exact size, avoiding repeated growth and copies.
-	n := binary.LittleEndian.Uint32(compressedImage[len(compressedImage)-4:])
-	data := make([]byte, n)
-	if _, err := io.ReadFull(r, data); err != nil {
+	if _, err := io.ReadFull(r, dst); err != nil {
 		panic(err)
 	}
-	// Consume the trailer so gzip verifies the checksum.
+	// Reading to EOF checks the gzip checksum and the expected size.
 	if count, err := r.Read(make([]byte, 1)); count != 0 || err != io.EOF {
 		panic("invalid embedded PHP image")
 	}
-	return data
-})
+}

@@ -8,3 +8,5 @@ libphp.a: $(objects)
 	$(AR) rcs $@ $^
 document.o: document.c
 	$(CC) $(COMMON_FLAGS) $(CFLAGS_CLEAN) $(EXTRA_CFLAGS) -c $< -o $@
+CXX = clang++
+EXTRA_CXXFLAGS = $(EXTRA_CFLAGS)

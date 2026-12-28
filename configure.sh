@@ -7,4 +7,4 @@ export CFLAGS="-O1 -mllvm -wasm-enable-sjlj -D_WASI_EMULATED_SIGNAL -D_WASI_EMUL
 export LIBS="-lwasi-emulated-signal -lwasi-emulated-process-clocks -lwasi-emulated-mman -lwasi-emulated-getpid -lsetjmp"
 ./configure -C --build="$(sh build/config.guess)" --host=wasm32-unknown-wasi --disable-all --enable-cli --disable-cgi --disable-phpdbg --enable-embed=static --disable-fiber-asm --without-pcre-jit --disable-opcache-jit --without-pear --enable-pdo --with-pdo-sqlite --with-openssl --enable-ctype --enable-tokenizer --enable-filter \
     --with-libxml --enable-dom --enable-simplexml --enable-xml --enable-xmlwriter --enable-xmlreader \
-    --enable-mbstring --disable-mbregex --enable-session --enable-bcmath --enable-gd --with-freetype --with-password-argon2 --enable-phar --with-zlib
+    --enable-mbstring --disable-mbregex --enable-session --enable-bcmath --with-gmp --enable-intl --enable-gd --with-freetype --with-password-argon2 --enable-phar --with-zlib

@@ -40,7 +40,8 @@ terms. The MIT grant covers only the project's original contributions.
    rebuild with a modified library. Follow GPLv3 section 6 for delivery
    and supply installation information when required. If a program displays
    copyright notices, include the library notice and directions to the terms.
-3. PHP also bundles libmbfl and libbcmath. Retain the file-level terms
+3. The WASI build links GNU libiconv 1.19 (LGPL 2.1 or later,
+   LICENSE.libiconv). PHP also bundles libmbfl and libbcmath. Retain the file-level terms
    and the license texts supplied by PHP. Some headers refer to version 2.
    See [Library GPL v2](https://www.gnu.org/licenses/old-licenses/lgpl-2.0.html)
    and [LGPL 2.1 section 6](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html#section6).

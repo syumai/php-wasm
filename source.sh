@@ -10,6 +10,8 @@ bash libxml.sh
 bash zlib.sh
 bash libpng.sh
 bash extensions.sh
+bash libzip.sh
+bash libiconv.sh
 bash font-password.sh
 bash intl-gmp.sh
 icu="$root/.wasmify/icu/source"
@@ -24,11 +26,13 @@ export FREETYPE2_CFLAGS="-I$ft/include" FREETYPE2_LIBS="$ft/libfreetype.a"
 export ARGON2_CFLAGS="-I$argon/include" ARGON2_LIBS="$argon/libargon2.a"
 sqlite="$root/.wasmify/sqlite-amalgamation-3550000"
 ssl="$root/.wasmify/openssl-3.5.10"
-export SQLITE_CFLAGS="-I$sqlite" SQLITE_LIBS="$sqlite/libsqlite3.a"
+export SQLITE_CFLAGS="-I$sqlite" SQLITE_LIBS="-L$sqlite -lsqlite3"
 export OPENSSL_CFLAGS="-I$ssl/include" OPENSSL_LIBS="$ssl/libssl.a $ssl/libcrypto.a"
+zip="$root/.wasmify/zip-1.12.1"
+export LIBZIP_CFLAGS="-I$zip/include" LIBZIP_LIBS="-L$zip/lib -lzip -L$root/.wasmify/zlib/lib -lz -L$ssl -lcrypto"
 export PKG_CONFIG_LIBDIR="$root/.wasmify/png/lib/pkgconfig:$root/.wasmify/libxml-2.15.4/lib/pkgconfig:$root/.wasmify/zlib/lib/pkgconfig"
 export PKG_CONFIG_PATH="$icu/pkgconfig"
-export WASMIFY_EXTRA_LDFLAGS="$root/.wasmify/libxml-2.15.4/lib/libxml2.a $root/.wasmify/png/lib/libpng16.a $root/.wasmify/zlib/lib/libz.a $SQLITE_LIBS $OPENSSL_LIBS $FREETYPE2_LIBS $ARGON2_LIBS $GMP_LIBS $ICU_LIBS -lc++ -lc++abi"
+export WASMIFY_EXTRA_LDFLAGS="$root/.wasmify/libxml-2.15.4/lib/libxml2.a $root/.wasmify/png/lib/libpng16.a $zip/lib/libzip.a $root/.wasmify/iconv/lib/libiconv.a $root/.wasmify/zlib/lib/libz.a $sqlite/libsqlite3.a $OPENSSL_LIBS $FREETYPE2_LIBS $ARGON2_LIBS $GMP_LIBS $ICU_LIBS -lc++ -lc++abi"
 
 archive=.wasmify/php-8.6.1.tar.xz
 if [ ! -f "$archive" ]; then
@@ -45,6 +49,13 @@ tar -xf "$archive" -C "$work/php-src" --strip-components=1
 cp -R binding.h binding.cc document.c compat Wasi.mk wasmify.json buf*.yaml "$work/"
 cd "$work"
 bash "$root/configure.sh"
+# A missing static dependency can silently disable optional subfeatures.
+for feature in HAVE_SQLITE3 HAVE_SQLITE3_EXPANDED_SQL SQLITE_OMIT_LOAD_EXTENSION HAVE_LIBICONV HAVE_ZIP HAVE_ENCRYPTION HAVE_METHOD_SUPPORTED; do
+    grep -q "^#define $feature 1$" php-src/main/php_config.h || {
+        echo "Missing PHP feature: $feature" >&2
+        exit 1
+    }
+done
 bash "$root/prepare.sh"
 wasmify build --non-interactive
 wasmify generate-build

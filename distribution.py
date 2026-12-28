@@ -9,7 +9,7 @@ import tempfile
 
 OUT = Path("build")
 COMMON = "php libmbfl libbcmath lgpl2 lexbor libavifinfo uriparser compiler-rt"
-WASI = "argon2 freetype gmp gpl3 icu libcxx libcxxabi libpng libxml2 openssl wasi-libc wasmify zlib"
+WASI = "argon2 freetype gmp gpl3 icu libcxx libcxxabi libiconv libmagic libpng libxml2 libzip openssl wasi-libc wasmify zlib"
 BROWSER = "emscripten libpng libxml2 libzip openssl zlib"
 
 

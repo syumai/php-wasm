@@ -7,7 +7,8 @@ import subprocess
 import tarfile
 import tempfile
 
-RELEASE = "https://github.com/syumai/php-wasm/releases/download/php-8.6.1-1"
+RELEASE = "https://github.com/syumai/php-wasm/releases/download"
+TAGS = {"wasi": "php-8.6.1-2", "browser": "php-8.6.1-1"}
 FILES = {"wasi": ["php-wasi.wasm"], "browser": ["php.wasm", "loader.mjs"]}
 
 
@@ -29,7 +30,7 @@ def fetch(target):
                 "3",
                 "-o",
                 archive,
-                f"{RELEASE}/{archive.name}",
+                f"{RELEASE}/{TAGS[target]}/{archive.name}",
             ],
             check=True,
         )

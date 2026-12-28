@@ -115,3 +115,7 @@ sed -i.bak 's/= tmpfile())/= php_wasi_tmpfile())/' ext/gd/libgd/gd_bmp.c
 echo '#ifndef __cplusplus
 extern struct _IO_FILE *php_wasi_tmpfile(void);
 #endif' >> main/php_config.h
+
+# WASI libc has no process timezone to reload. libmagic still formats
+# timestamps with PHP's normal localtime/gmtime helpers.
+sed -i.bak '/^[[:space:]]*tzset();/d' ext/fileinfo/libmagic/print.c

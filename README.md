@@ -26,7 +26,7 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI API and
 | `php.wasm`, `loader.mjs` | `make browser` | Separate Emscripten build for the browser |
 
 The repository contains the build recipe and service definition. Run
-`make fetch` to restore missing files from the [pinned release](https://github.com/syumai/php-wasm/releases/tag/php-8.6.1-1).
+`make fetch` to restore missing files from the [browser release](https://github.com/syumai/php-wasm/releases/tag/php-8.6.1-1) or [WASI release](https://github.com/syumai/php-wasm/releases/tag/php-8.6.1-2).
 The downloader checks both the archives and their payloads against
 [release.sha256](release.sha256). It preserves existing local builds.
 Run `make test` for both targets or `make fetch-wasi` for WASI alone.
@@ -74,7 +74,7 @@ make go         # Build PHP from source and generate Go packages
 ```
 
 Tested on macOS arm64 with Go 1.27.5 and Node.js 26. The build uses Go, Node.js 22+,
-Python 3, Bash, GNU Make, Perl, unzip, patch, curl, tar with xz support, shasum, pkg-config and network access.
+Python 3, Bash, GNU Make, CMake, Perl, unzip, patch, curl, tar with xz support, shasum, pkg-config and network access.
 On macOS, install the Command Line Tools. The build scripts install Wasmify,
 protoc-gen-wasmify-go, WASI SDK 31 and buf under .wasmify. They reuse buf if available.
 
@@ -223,6 +223,13 @@ PNG and FreeType support. The build scripts fetch and verify libxml2 2.15.4, zli
 and libpng 1.6.59 and compile them with the WASI SDK. DNS record constants
 are available for offline processing. DNS lookups are unavailable.
 
+PHP's fileinfo extension includes its bundled libmagic database. The
+[iconv build](libiconv.sh) links GNU libiconv 1.19, including support for
+`//IGNORE` and `//TRANSLIT`. The [ZIP build](libzip.sh) links libzip 1.12.1
+with zlib and OpenSSL. It supports `ZipArchive` and the `zip://` stream
+wrapper. WASI cannot copy file permissions with fchmod when replacing an
+archive. The browser build has its own extension set.
+
 [intl-gmp.sh](intl-gmp.sh) builds GNU MP 6.3.0 and ICU4C 76.1 for
 PHP's gmp and intl extensions. The WASI reactor includes the complete
 little-endian ICU data archive. Each reactor uses a single thread and its
@@ -239,7 +246,8 @@ PHP's password API supports PASSWORD_ARGON2I and PASSWORD_ARGON2ID.
 The single-threaded WASI build processes lanes sequentially, preserving
 the requested parallelism parameter in the encoded hash.
 
-The WASI build also includes PDO with SQLite 3.55.0 and the PHP OpenSSL
+The WASI build includes SQLite3 and PDO SQLite backed by the same SQLite
+3.55.0 library, plus the PHP OpenSSL
 extension linked against OpenSSL 3.5.10. [extensions.sh](extensions.sh)
 checks both source archives and builds static libraries with the WASI SDK.
 SQLite uses a single thread, in-memory temporary storage and no WAL or

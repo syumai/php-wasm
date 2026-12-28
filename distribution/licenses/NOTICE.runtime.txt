@@ -34,3 +34,12 @@ See LICENSE.lexbor, LICENSE.uriparser and LICENSE.libavifinfo.
 Runtime support includes WASI SDK 31 components. See LICENSE.wasi-libc,
 LICENSE.compiler-rt, LICENSE.libcxx and LICENSE.libcxxabi.
 Wasmify v0.8.0 generates the bridge. See LICENSE.wasmify.
+
+Fileinfo includes the PHP source distribution's libmagic and magic
+database (LICENSE.libmagic). The WASI build skips the process timezone
+refresh in libmagic because there is no tzset. The iconv extension uses GNU libiconv
+1.19, Copyright (C) 1999-2026 Free Software Foundation, Inc., under
+LGPL 2.1 or later (LICENSE.libiconv).
+The zip extension uses libzip 1.12.1 (LICENSE.libzip) with zlib and
+OpenSSL. The WASI build omits zip_fdopen and keeps the temporary file
+mode when replacing an archive because fchmod is unavailable.

@@ -55,6 +55,9 @@ class DistributionTest(unittest.TestCase):
             "LICENSE.gmp",
             "LICENSE.gpl3",
             "LICENSE.icu",
+            "LICENSE.libmagic",
+            "LICENSE.libiconv",
+            "LICENSE.libzip",
             "NOTICE.runtime.txt",
         ):
             self.assertIn(Path(name), wasi - browser)

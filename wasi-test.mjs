@@ -22,6 +22,27 @@ assert.equal(run('<?php exit(42);').status, 256 + 42);
 assert.equal(run('<?php exit;').status, 0);
 
 const ok = (stdout = '') => ({status: 0, stdout, stderr: ''});
+assert.deepEqual(run(`<?php
+$db = new SQLite3(':memory:');
+if ($db->querySingle('SELECT sqlite_version()') !== SQLite3::version()['versionString']
+    || $db->querySingle('SELECT 6 * 7') !== 42) {
+    throw new Exception('SQLite3 query failed');
+}
+$db->close();
+if (ICONV_IMPL !== 'libiconv' || iconv('UTF-8', 'UTF-8//IGNORE', "a\\xffb") !== 'ab'
+    || iconv('UTF-8', 'ASCII//TRANSLIT', 'café') !== "caf'e") {
+    throw new Exception('GNU iconv conversion failed');
+}
+$zip = new ZipArchive();
+$zip->openString();
+$zip->addFromString('doc.txt', '東京');
+$bytes = $zip->closeString();
+$zip->openString($bytes);
+$text = $zip->getFromName('doc.txt');
+echo iconv('UTF-16LE', 'UTF-8', iconv('UTF-8', 'UTF-16LE', $text)),
+     ':', iconv_strlen($text, 'UTF-8'), ':',
+     (new finfo(FILEINFO_MIME_TYPE))->buffer('%PDF-1.7');
+`), ok('東京:2:application/pdf'));
 const extensions = `
 if (!extension_loaded('intl') || !extension_loaded('gmp')
     || !defined('INTL_ICU_VERSION') || !defined('GMP_VERSION')

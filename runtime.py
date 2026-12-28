@@ -10,12 +10,15 @@ import tempfile
 from distribution import OUT, notices, original
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("command", choices=["sync", "verify"])
-parser.add_argument("module", type=Path)
+parser.add_argument("command", choices=["sync", "verify", "release"])
+parser.add_argument("module", type=Path, nargs="?")
 args = parser.parse_args()
-module = args.module.resolve()
-module_name = (module / "go.mod").read_text().splitlines()[0]
-if module_name != "module github.com/syumai/phpwasm2go":
+module = args.module.resolve() if args.module else None
+if args.command != "release" and (
+    not module
+    or (module / "go.mod").read_text().splitlines()[0]
+    != "module github.com/syumai/phpwasm2go"
+):
     parser.error("expected a phpwasm2go checkout")
 root = OUT / "internal/internal/wasm2go"
 if (
@@ -47,7 +50,12 @@ there. Review the source and relinking requirements before distribution.
     files = {p.relative_to(root): p for p in root.rglob("*") if p.is_file()}
     files.update({Path(p.name): p for p in stage.iterdir()})
     # Only remove obsolete files previously recorded in the generated manifest.
-    manifest = module / "generated.sha256"
+    label = "php_wasm2go.sha256"
+    if args.command == "verify" and not (module / label).exists():
+        label = "generated.sha256"  # phpwasm2go v0.1.0
+    else:
+        files[Path("notices.go")] = Path("notices.go.in")
+    manifest = (module or stage) / label
     previous = {}
     if manifest.exists():
         for line in manifest.read_text().splitlines():
@@ -60,11 +68,23 @@ there. Review the source and relinking requirements before distribution.
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
     checks = "".join(f"{sha(files[name])}  {name}\n" for name in sorted(files))
+    if args.command == "release":
+        import tarfile
+
+        out = OUT / "release"
+        out.mkdir(exist_ok=True)
+        (out / label).write_text(checks)
+        shutil.copyfile(OUT / "internal/php.go", out / "php_wasm2go.go")
+        with tarfile.open(out / "php_wasm2go.tar.gz", "w:gz", compresslevel=1) as tar:
+            for name, path in sorted(files.items()):
+                tar.add(path, arcname=str(name), recursive=False)
+        print(f"Packaged {len(files)} files in {out}")
+        raise SystemExit(0)
     if args.command == "verify":
         if manifest.read_text() != checks:
             raise SystemExit("generated manifest differs from php-wasm")
         subprocess.run(
-            ["shasum", "-a", "256", "-c", "generated.sha256"],
+            ["shasum", "-a", "256", "-c", label],
             cwd=module,
             stdout=subprocess.DEVNULL,
             check=True,

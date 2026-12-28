@@ -1,0 +1,49 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GOMAXPROCS: '3'
+      GOMEMLIMIT: 9GiB
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Generate Go from the pinned reactor
+        run: |
+          mkdir -p .wasmify
+          go mod download github.com/goccy/wasmify@v0.8.0
+          curl -fsSL --retry 3 https://github.com/bufbuild/buf/releases/download/v1.76.0/buf-Linux-x86_64 -o .wasmify/buf
+          chmod +x .wasmify/buf
+          make translate
+          make release
+      - name: Attest the generated archive, manifest and bridge
+        id: provenance
+        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
+        with:
+          subject-path: |
+            build/release/php_wasm2go.tar.gz
+            build/release/php_wasm2go.sha256
+            build/release/php_wasm2go.go
+      - name: Publish the signed translation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" build/release/php_wasm2go.sigstore.json
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "PHP wasm2go $GITHUB_REF_NAME" \
+            --notes "Go translation of the PHP 8.6.1 WASI reactor from php-8.6.1-1. Includes runtime license texts and a signed SHA-256 manifest. See the WASI release for sources." build/release/php_wasm2go.*

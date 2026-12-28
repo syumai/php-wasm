@@ -15,7 +15,11 @@ wasm: tools
 	bash source.sh
 
 # Regenerate Go from the released WASI reactor and service definition.
-generate: tools fetch-wasi
+generate: tools
+	$(MAKE) translate
+
+.PHONY: translate
+translate: fetch-wasi
 	node wasi-test.mjs
 	bash generator.sh
 	rm -rf build/internal
@@ -64,3 +68,7 @@ PHPWASM2GO ?= ../phpwasm2go
 .PHONY: sync-runtime verify-runtime
 sync-runtime verify-runtime:
 	python3 runtime.py $(@:-runtime=) "$(PHPWASM2GO)"
+
+.PHONY: release
+release:
+	python3 runtime.py release

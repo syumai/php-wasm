@@ -19,6 +19,7 @@ go: wasm
 	$(MAKE) generate
 
 test:
+	python3 -m unittest test_distribution
 	node wasi-test.mjs
 	node --test test.mjs
 
@@ -41,3 +42,11 @@ notices:
 
 sources:
 	python3 distribution.py sources
+
+.PHONY: dist dist-go
+dist:
+	python3 distribution.py --bundle wasi
+	python3 distribution.py --bundle browser
+
+dist-go:
+	python3 distribution.py --bundle wasm2go

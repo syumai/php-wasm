@@ -1,0 +1,16 @@
+php-wasi.wasm and the WASI host example
+
+This reactor contains PHP 8.6.1 and its statically linked extensions and
+libraries. PHP and Zend are distributed under the BSD 3-Clause terms in
+LICENSE.php. See NOTICE.php.txt for additional PHP notices and
+NOTICE.runtime.txt for the components used in this build.
+
+Original php-wasm code is covered by LICENSE.MIT. Each third-party
+component retains its own terms in the accompanying LICENSE.* files.
+
+This build includes GNU MP under LGPLv3 or later (LICENSE.gmp and
+LICENSE.gpl3), libmbfl and libbcmath. See DISTRIBUTION.md for source
+delivery and relinking. Supply matching sources and build materials
+separately when distributing this bundle.
+
+https://github.com/syumai/php-wasm

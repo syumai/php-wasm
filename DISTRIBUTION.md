@@ -1,13 +1,33 @@
 # Distribution review
 
-This checklist covers the PHP 8.6.1 WASI reactor and its translated Go
-runtime. Keep it with the exact build, its notices and the source archive.
-Original code in php-wasm and go-php is available under the MIT license
-in LICENSE. Retain its copyright and permission notice. Third-party code,
+Keep this checklist with the exact build, its notices and the source archive.
+In the repository and WASI source archive, LICENSE contains the project's
+MIT text. In the WASI, browser and Go artifact archives, LICENSE describes
+the target and LICENSE.MIT contains the same MIT text.
+Retain the copyright and permission notice
+for the original php-wasm and go-php contributions. Third-party code,
 generated representations of that code, fonts and data retain their own
 terms. The MIT grant covers only the project's original contributions.
 
-## Binary distributions
+## Choose the matching materials
+
+- WASI and wasm2go. Run `make go` in a clean checkout, then `make dist`,
+  `make dist-go` and `make sources`. Keep the matching
+  `build/php-wasi-sources.tar.gz` alongside the selected artifact. The
+  source bundle contains checksum-verified upstream archives and the
+  tracked build recipe. Extract it in an empty directory, run
+  `tar xf recipe.tar`, then `make go`. Installing tools and downloading
+  Go modules still require network access. Supply matching downstream
+  changes, application code and rebuild instructions separately.
+- Browser. Keep browser-notices/NOTICE.txt and the accompanying license
+  files with php.wasm, loader.mjs and php.mjs. The browser module is a
+  modified prebuilt artifact. Verify the exact PHP development revision
+  and obtain its matching sources and Emscripten build inputs from
+  [Playground](https://github.com/glassmonkey/php-playground/tree/ac012dee580d831af344d0c2288d9aeb80fab145)
+  before redistribution. The WASI archive cannot rebuild it. Review
+  steps 3–5 below for the bundled libraries and application.
+
+## WASI and translated Go distributions
 
 1. Include NOTICE.runtime.txt, NOTICE.php.txt and the corresponding LICENSE.*
    files. Preserve attribution, modification notices and disclaimers. The

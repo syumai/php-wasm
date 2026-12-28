@@ -1,0 +1,19 @@
+PHP 8.6.1 translated to Go
+
+The interpreter, assembly and initial memory image under internal/ are
+derived from the PHP WASI build via Wasmify and wasm2go. PHP and Zend
+retain the BSD 3-Clause terms in LICENSE.php. See NOTICE.php.txt and
+NOTICE.runtime.txt for the PHP and runtime components.
+
+Original php-wasm contributions are covered by LICENSE.MIT. See
+LICENSE.wasmify and LICENSE.wasm2go for the generators. The other
+LICENSE.* files contain the terms for the bundled components.
+
+This build includes GNU MP under LGPLv3 or later (LICENSE.gmp and
+LICENSE.gpl3), libmbfl and libbcmath. See DISTRIBUTION.md for source
+delivery and relinking. Provide the matching build materials and account
+for the Go runtime, host application and dependencies when shipping a
+compiled program.
+
+https://github.com/syumai/php-wasm
+https://github.com/syumai/go-php

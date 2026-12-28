@@ -1,0 +1,18 @@
+Browser build of PHP
+
+php.wasm and loader.mjs are based on glassmonkey/php-playground,
+revision ac012dee580d831af344d0c2288d9aeb80fab145. See LICENSE.playground
+and browser-notices/NOTICE.txt for attribution, changes and provenance.
+Original php-wasm contributions are covered by LICENSE.MIT.
+
+This Emscripten build identifies itself as PHP 8.6.2-dev. See LICENSE.php,
+NOTICE.php.txt and the accompanying component license texts, including
+those under browser-notices/. Verify the exact PHP source revision,
+notices and build inputs with the upstream project before redistribution.
+
+This build includes libmbfl and libbcmath. Review their source and
+relinking requirements in DISTRIBUTION.md. Obtain the corresponding
+browser sources and build materials separately. The WASI source archive
+cannot rebuild this module.
+
+https://github.com/glassmonkey/php-playground/tree/ac012dee580d831af344d0c2288d9aeb80fab145

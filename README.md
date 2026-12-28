@@ -5,7 +5,15 @@
 `wasm32-wasip1` and generates the [wasm2go](https://github.com/goccy/wasm2go)
 bindings used by [go-php](https://github.com/syumai/go-php).
 
-See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API and migration instructions.
+The build follows [perl-wasm](https://github.com/goccy/perl-wasm),
+[python-wasm](https://github.com/goccy/python-wasm) and
+[spidermonkey-wasm](https://github.com/goccy/spidermonkey-wasm).
+[go-perl](https://github.com/goccy/go-perl) inspired the Go API and CLI
+in go-php. This repository also ships a separate [browser build](#browser-build)
+based on [PHP Playground](https://github.com/glassmonkey/php-playground).
+
+See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI API and
+[License](#license) for the terms that travel with each artifact.
 
 ## Outputs
 
@@ -19,6 +27,27 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI session API
 
 The WASI reactor, service definition and browser files are checked in.
 The generated Go packages are published in go-php.
+
+## Distribution archives
+
+```sh
+make dist              # Package the checked-in WASI and browser builds
+make generate          # Translate the checked-in WASI reactor to Go
+make dist-go           # Package the generated Go files
+```
+
+| Archive under `build/` | Payload | License guide |
+| --- | --- | --- |
+| `php-wasi.tar.gz` | `php-wasi.wasm` and `wasi.mjs` | [WASI](distribution/wasi/LICENSE) |
+| `php-browser.tar.gz` | `php.wasm`, `loader.mjs` and `php.mjs` | [Browser](distribution/browser/LICENSE) |
+| `php-wasm2go.tar.gz` | `internal/` with Go bindings, interpreter, assembly and initial memory | [Go translation](distribution/wasm2go/LICENSE) |
+
+Each archive contains a root `LICENSE` explaining its contents, the original
+MIT text in `LICENSE.MIT`, the applicable third-party texts and notices,
+and a SHA-256 manifest. Extract each archive into its own empty directory.
+For example, verify the WASI files there with `shasum -a 256 -c php-wasi.sha256`.
+The same manifest is available beside the archive for independent comparison.
+See [source delivery](DISTRIBUTION.md) before redistribution.
 
 ## Committed inputs
 
@@ -51,9 +80,7 @@ protoc-gen-wasmify-go, WASI SDK 31 and buf under .wasmify. They reuse buf if ava
 
 ### Build pipeline
 
-Following [perl-wasm](https://github.com/goccy/perl-wasm) and
-[python-wasm](https://github.com/goccy/python-wasm), this repository keeps interpreter
-builds separate from the public Go API. A small embedding interface defines the service.
+A small embedding interface defines the service. The public Go API lives in go-php.
 
 1. source.sh verifies the archive's SHA-256 digest and extracts it into .wasmify/source.
    configure.sh enables the CLI required by PHP 8.6's Embed configuration.
@@ -294,24 +321,40 @@ import { run } from './php.mjs';
 console.log((await run('Total <?= 6 * 7 ?>')).stdout);
 ```
 
-## Distribution and licenses
+<a id="distribution-and-licenses"></a>
 
-Original project code is licensed under [MIT](LICENSE). Third-party
-components retain their own terms, including in generated code.
+## License
 
-Read [DISTRIBUTION.md](DISTRIBUTION.md) before shipping. The WASI reactor
-statically includes GNU MP under LGPLv3 or later, plus libmbfl and libbcmath.
-Notices are only one part of the distribution requirements.
+- **Original php-wasm code** is licensed under [MIT](LICENSE). This covers
+  the build scripts, embedding code and tests written for this project.
+- **The WASI reactor and its Go translation** contain PHP 8.6.1 and Zend
+  under the [BSD 3-Clause terms](LICENSE.php). See [PHP notices](NOTICE.php.txt)
+  and the [runtime inventory](NOTICE.runtime.txt) for bundled components.
+  The build includes [GNU MP](LICENSE.gmp) under LGPLv3 or later,
+  [libmbfl](LICENSE.libmbfl) and [libbcmath](LICENSE.libbcmath).
+- **The browser build** uses an Emscripten module identifying itself as
+  PHP 8.6.2-dev. See the [Playground license](LICENSE.playground) and
+  [browser notices](browser-notices/NOTICE.txt). Its build inputs and
+  library versions differ from the WASI target.
 
-- `make notices` writes `build/wasi-notices.txt` and `build/browser-notices.txt`.
-  Use the report matching the artifact. The [browser inventory](browser-notices/NOTICE.txt)
-  describes the separate prebuilt Playground binary.
-- After `make go`, run `make sources` in a clean checkout. The output
-  `build/php-wasi-sources.tar.gz` contains verified upstream archives and
-  the tracked build recipe. Extract it into an empty directory, run
-  `tar xf recipe.tar`, then `make go`. Tool installation and Go module
-  downloads still require network access. Supply the matching Go code,
-  application and rebuild instructions separately.
+### Using php-wasm in your own project
+
+- **Sharing sources.** A checkout includes both compiled Wasm modules.
+  Retain the applicable copyright notices, permissions and disclaimers.
+  If you redistribute the checkout, account for the binaries too.
+- **Shipping Wasm or generated Go.** Use the matching [distribution archive](#distribution-archives).
+  Preserve its license files and notices. Provide the corresponding sources
+  and materials needed to rebuild with modified libraries. For WASI, use
+  `make sources` after a clean build. For the browser, verify the exact PHP
+  revision and obtain the corresponding sources separately from Playground.
+- **Shipping a Go application.** Follow the [go-php distribution guide](https://github.com/syumai/go-php/blob/main/DISTRIBUTION.md)
+  for the host, dependencies and application. Running PHP code leaves the
+  script's license unchanged.
+
+For plain text reports, `make notices` writes `build/wasi-notices.txt` and
+`build/browser-notices.txt`. Follow the [distribution checklist](DISTRIBUTION.md)
+for source delivery and relinking. The license texts govern. This summary
+is not legal advice.
 
 This product includes PHP software, freely available from https://www.php.net/.
 See NOTICE.php.txt and the LICENSE.* files for third-party notices.

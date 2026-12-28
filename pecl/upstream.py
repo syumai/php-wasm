@@ -82,7 +82,6 @@ def run_once(name, fields, seed):
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("gphp", type=Path)
-parser.add_argument("--local-runtime", action="store_true", help="use GPHP_RUNTIME_DIR instead of -pecl")
 parser.add_argument("--check-baseline", action="store_true", help="require the recorded failures and skips")
 args = parser.parse_args()
 verify_sources()
@@ -144,7 +143,7 @@ echo 'ok';
             path.with_suffix(".skip.php").write_bytes(fields.get(b"SKIPIF", b""))
             cases.append((str(path.relative_to(app).with_suffix("")), fields))
     observed.append(f"selected {len(cases)}")
-    flags = [] if args.local_runtime else ["-pecl"]
+    flags = ["-ext", ",".join("pecl:" + name for name, *_ in packages())]
     subprocess.run([args.gphp.resolve(), "build", *flags, "-o", binary, app / "index.php"], check=True)
     with ThreadPoolExecutor(3) as pool:
         for (name, _), (status, detail) in zip(cases, pool.map(run_case, cases)):

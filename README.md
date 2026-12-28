@@ -426,9 +426,12 @@ This recipe reproduces the core used by earlier gphp versions.
 Current gphp builds use the full interpreter by default and no longer
 provide the `-purego` compatibility functions.
 
-## PECL extensions
+## Zend extension SDK
 
 [The PECL build](pecl) links the unmodified C sources of igbinary,
 msgpack, ds, redis, brotli and timezonedb into the full WASI reactor.
 Run `make pecl` to generate and test the separate translation.
+The SDK registers only selected guest modules and publishes native
+SDK functions, constants and static methods through Zend. Select
+modules with `gphp run -ext pecl:ds -m` or combine several `-ext` flags.
 Redis support covers local client operations only.

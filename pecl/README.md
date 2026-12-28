@@ -1,9 +1,17 @@
-# Static PECL build
+# Zend extension SDK build
 
 This profile adds six PECL releases to the regular PHP 8.6.1 WASI
 reactor. The default PHP module set stays available. All six use the
 actual Zend module table, INI registration and request lifecycle.
-No PHP module is loaded into the host process.
+The builder selects each guest extension separately at startup.
+The [registration bridge](sdk.h) also registers the names, versions,
+functions, integer constants and static methods of native SDK v2 modules.
+PHP owns the Zend entries. The native implementation runs with host
+privileges through the go-php callback bridge.
+
+`GPHP_ZEND_MODULES` and `GPHP_SDK_MODULES` carry registration data inside
+WASI. go-php replaces inherited values with data from its configuration.
+Run `gphp ext list` to distinguish guest modules from native packages.
 
 | Package | Release | Configuration |
 | --- | --- | --- |
@@ -55,13 +63,13 @@ set the runtime path explicitly.
 
 ```sh
 export GPHP_RUNTIME_DIR="$(cd ../phpwasm2go-pecl && pwd)"
-gphp build -o build/check-pecl pecl/smoke.php
+modules=pecl:igbinary,pecl:msgpack,pecl:ds,pecl:redis,pecl:brotli,pecl:timezonedb
+gphp build -ext "$modules" -o build/check-pecl pecl/smoke.php
 ./build/check-pecl
-python3 pecl/upstream.py "$(command -v gphp)" --local-runtime
+python3 pecl/upstream.py "$(command -v gphp)" --check-baseline
 ```
 
-For a published runtime use `gphp build -pecl` and omit
-`--local-runtime`. The test driver builds one executable, runs each
+For the published SDK runtime, unset `GPHP_RUNTIME_DIR`. The test driver builds one executable, runs each
 selected PHPT in a fresh guest and reports skips and unsupported sections
 separately. It also invokes the upstream Redis uninitialized cluster test.
 The source archive list and individual license files, including those

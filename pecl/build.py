@@ -90,13 +90,22 @@ def registration(names):
     # it ahead of libphp.a leaves the original archive and source untouched.
     src = (PHP / "main/internal_functions.c").read_text()
     decl = "static zend_module_entry"
-    last = "phpext_zip_ptr,"
+    last = "return php_register_extensions(php_builtin_extensions, EXTCOUNT);"
     if src.count(decl) != 1 or src.count(last) != 1:
         raise ValueError("unexpected PHP registration unit")
     exports = "".join(f"extern zend_module_entry {n}_module_entry;\n" for n in names)
     table = "".join(f"&{n}_module_entry,\n" for n in names)
     path = OUT / "register.c"
-    path.write_text(src.replace(decl, exports + decl).replace(last, last + "\n" + table))
+    header = (RECIPES / "sdk.h").read_text()
+    register = """
+    if (php_register_extensions(php_builtin_extensions, EXTCOUNT) != SUCCESS) return FAILURE;
+    zend_module_entry *optional[] = {
+    """ + table + """
+        NULL
+    };
+    return gphp_register_extensions(optional);
+    """
+    path.write_text(src.replace(decl, exports + header + decl).replace(last, register))
     return path
 
 

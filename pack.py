@@ -138,3 +138,10 @@ for path in root.parent.parent.rglob("*.go"):
     data = path.read_bytes()
     if prefix.encode() in data:
         path.write_bytes(data.replace(prefix.encode(), runtime))
+
+if "--pecl" in sys.argv:
+    (root / "base/sdk.go").write_text("""package base
+
+// ZendSDKVersion identifies the guest registration protocol.
+func (*Module) ZendSDKVersion() int { return 2 }
+""")

@@ -404,7 +404,7 @@ Portions of this software are copyright © 2026 The FreeType Project
 part on the work of the FreeType Team. See the [FreeType license](distribution/licenses/LICENSE.freetype)
 and the [Argon2 license](distribution/licenses/LICENSE.argon2).
 
-## PHP core for gphp -purego
+## Reproducing the legacy PHP core
 
 `make core` builds PHP with `--disable-all` in the separate
 `.wasmify/core` workspace. It skips the optional library builds and
@@ -422,10 +422,9 @@ python3 runtime.py sync ../phpwasm2go-core --core
 python3 runtime.py verify ../phpwasm2go-core --core
 ```
 
-The [go-php](https://github.com/syumai/go-php) builder selects the
-matching prerelease and supplies the optional Go functions. Test both
-the positive cases and the absence of optional modules with its
-`scripts/test-purego.sh`.
+This recipe reproduces the core used by earlier gphp versions.
+Current gphp builds use the full interpreter by default and no longer
+provide the `-purego` compatibility functions.
 
 ## PECL extensions
 

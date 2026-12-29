@@ -1,15 +1,19 @@
-# Zend extension SDK build
+# Native extension SDK build
 
 This profile adds six PECL releases to the regular PHP 8.6.1 WASI
 reactor. The default PHP module set stays available. All six use the
 actual Zend module table, INI registration and request lifecycle.
 The builder selects each guest extension separately at startup.
 The [registration bridge](sdk.h) also registers the names, versions,
-functions, integer constants and static methods of native SDK v2 modules.
+functions, integer constants and static methods of native SDK v3 modules.
 PHP owns the Zend entries. The native implementation runs with host
-privileges through the go-php callback bridge.
+privileges. The `gphp.invoke` import receives a wasm32 frame offset.
+Its seven 32-bit fields are the function name pointer and length,
+argument count, argument pointer, return zval pointer, scratch pointer
+and capacity. The host borrows this memory only during the import.
+The guest checks its ABI at compile time and owns allocation and cleanup.
 
-`GPHP_ZEND_MODULES` and `GPHP_SDK_MODULES` carry registration data inside
+`GPHP_BUILTINS` and `GPHP_SDK_MODULES` carry registration data inside
 WASI. go-php replaces inherited values with data from its configuration.
 Run `gphp ext list` to distinguish guest modules from native packages.
 

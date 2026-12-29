@@ -426,7 +426,7 @@ This recipe reproduces the core used by earlier gphp versions.
 Current gphp builds use the full interpreter by default and no longer
 provide the `-purego` compatibility functions.
 
-## Zend extension SDK
+## Native extension SDK
 
 [The PECL build](pecl) links the unmodified C sources of igbinary,
 msgpack, ds, redis, brotli and timezonedb into the full WASI reactor.

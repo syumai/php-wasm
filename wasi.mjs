@@ -4,7 +4,7 @@ import { WASI } from 'node:wasi';
 
 const mod = new WebAssembly.Module(readFileSync(process.argv[2] || 'php-wasi.wasm'));
 assert.deepEqual(WebAssembly.Module.imports(mod).filter(
-  i => i.module !== 'wasi_snapshot_preview1'), []);
+  i => i.module !== 'wasi_snapshot_preview1' && !(i.module === 'gphp' && i.name === 'invoke' && i.kind === 'function')), []);
 
 function varint(n) {
   const bytes = [];
@@ -40,9 +40,11 @@ function decode(bytes) {
 }
 
 // Low-level reactor API. Handles are local to the originating instance.
-export function createReactor(env = {}) {
+export function createReactor(env = {}, invoke) {
   const wasi = new WASI({ version: 'preview1', returnOnExit: true, env });
-  const instance = new WebAssembly.Instance(mod, wasi.getImportObject());
+  const imports = wasi.getImportObject();
+  imports.gphp = {invoke: ptr => invoke ? invoke(instance.exports.memory, ptr) : -1};
+  const instance = new WebAssembly.Instance(mod, imports);
   wasi.initialize(instance);
   const { memory, wasm_init, wasm_alloc, wasm_free, w_0_0, w_0_1, w_0_2 } = instance.exports;
   wasm_init();
@@ -76,8 +78,8 @@ export function createReactor(env = {}) {
   };
 }
 
-export function run(source, env = {}) {
-  const php = createReactor(env);
+export function run(source, env = {}, invoke) {
+  const php = createReactor(env, invoke);
   const h = php.init();
   if (!h) return {status: 1, stdout: '', stderr: ''};
   const result = php.eval(h, '?>' + source);

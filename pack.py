@@ -140,8 +140,33 @@ for path in root.parent.parent.rglob("*.go"):
         path.write_bytes(data.replace(prefix.encode(), runtime))
 
 if "--pecl" in sys.argv:
+    # Keep the standard runtime's constructors. Bind the synchronous import
+    # on each instance before _initialize, without changing the module layout.
+    source = main.read_text()
+    for before, after, expected in [
+        (", gphp base.GphpImports", "", 4),
+        ("func New(gphp base.GphpImports)", "func New()", 1),
+        ("Gphp: gphp,", "Gphp: base.NativeHandler(nil),", 3),
+        ("NewWithWASIReserve(wasi_snapshot_preview1, gphp, ", "NewWithWASIReserve(wasi_snapshot_preview1, ", 1),
+        ("NewWithWASI(base.NewWASI(base.WASIConfig{}), gphp)", "NewWithWASI(base.NewWASI(base.WASIConfig{}))", 1),
+    ]:
+        if source.count(before) != expected:
+            raise ValueError(f"unexpected native import constructor: {before}")
+        source = source.replace(before, after)
+    main.write_text(source)
     (root / "base/sdk.go").write_text("""package base
 
-// ZendSDKVersion identifies the guest registration protocol.
-func (*Module) ZendSDKVersion() int { return 2 }
+// NativeHandler borrows the current memory only for the synchronous import.
+type NativeHandler func([]byte, uint32) int32
+
+func (f NativeHandler) Invoke(m *Module, frame int32) int32 {
+	if f == nil {
+		return -1
+	}
+	return f(m.Memory[:len(m.Memory):len(m.Memory)], uint32(frame))
+}
+
+func (m *Module) SetNativeHandler(f func([]byte, uint32) int32) {
+	m.Gphp = NativeHandler(f)
+}
 """)

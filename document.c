@@ -49,6 +49,7 @@ static const char *response(uint32_t status, unsigned *size) {
 #ifdef __wasi__
 #include "main/php_memory_streams.h"
 #include "main/php_open_temporary_file.h"
+#include "main/rfc1867.h"
 #include <unistd.h>
 
 FILE *php_wasi_tmpfile(void) {
@@ -139,10 +140,72 @@ static unsigned evaluate(const char *source) {
     return status;
 }
 
-uint64_t php_wasm_new(void) {
+#ifdef __wasi__
+#include "main/php_open_temporary_file.h"
+#include "main/rfc1867.h"
+#include "ext/standard/base64.h"
+#include <unistd.h>
+
+static void release_upload(zval *entry) {
+    zend_string *path = Z_PTR_P(entry);
+    php_untrack_temporary_file(path);
+    zend_string_release(path);
+}
+
+// Only the host supplies this startup field. Each comma terminates one
+// base64 payload, including empty files. Never accept a path as input.
+static int receive_uploads(const char *input) {
+    if (!input || !*input) return 1;
+    if (SG(rfc1867_uploaded_files)) return 0;
+    ALLOC_HASHTABLE(SG(rfc1867_uploaded_files));
+    zend_hash_init(SG(rfc1867_uploaded_files), 8, NULL, release_upload, 0);
+    zval paths;
+    array_init(&paths);
+    while (*input) {
+        const char *end = strchr(input, ',');
+        if (!end || zend_hash_num_elements(Z_ARRVAL(paths)) >= 20) goto fail;
+        zend_string *bytes = php_base64_decode_ex((const unsigned char *)input, end - input, true);
+        if (!bytes) goto fail;
+        input = end + 1;
+        zend_string *path = NULL;
+        int fd = php_open_temporary_fd_ex(PG(upload_tmp_dir), "php", &path,
+            PHP_TMP_FILE_OPEN_BASEDIR_CHECK_ON_FALLBACK | PHP_TMP_FILE_TRACK);
+        if (fd < 0) {
+            zend_string_release(bytes);
+            add_next_index_long(&paths, PHP_UPLOAD_ERROR_E);
+            continue;
+        }
+        ssize_t n = write(fd, ZSTR_VAL(bytes), ZSTR_LEN(bytes));
+        int ok = close(fd) == 0 && n == (ssize_t)ZSTR_LEN(bytes);
+        zend_string_release(bytes);
+        if (!ok) {
+            VCWD_UNLINK(ZSTR_VAL(path));
+            php_untrack_temporary_file(path);
+            zend_string_release(path);
+            add_next_index_long(&paths, PHP_UPLOAD_ERROR_F);
+            continue;
+        }
+        zend_hash_add_ptr(SG(rfc1867_uploaded_files), path, path);
+        add_next_index_str(&paths, zend_string_copy(path));
+    }
+    zend_hash_str_update(&EG(symbol_table), "__gphp_paths", sizeof("__gphp_paths") - 1, &paths);
+    return 1;
+fail:
+    zval_ptr_dtor(&paths);
+    return 0;
+}
+#endif
+
+uint64_t php_wasm_new(const char *uploads) {
     if (active || retired) return 0;
     reset_output();
     if (!start_request()) return 0;
+#ifdef __wasi__
+    if (!receive_uploads(uploads)) {
+        php_embed_shutdown();
+        return 0;
+    }
+#endif
     active = ++generation;
     return active;
 }

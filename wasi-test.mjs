@@ -1,3 +1,7 @@
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import assert from 'node:assert/strict';
 import { createReactor, run } from './wasi.mjs';
 
@@ -216,4 +220,20 @@ echo json_encode([
     gphp_request_body("raw input"),
     file_get_contents("php://input"), file_get_contents("php://input")
 ]);`), ok('[3,2,1193046,"98765432101234567891",16384,1,true,"raw input","raw input"]'));
-console.log('PHP WASI document, extension, session and memory restore tests passed');
+const uploadDir = mkdtempSync(join(tmpdir(), 'php-upload-'));
+try {
+  const reactor = createReactor({TMPDIR: '/tmp'}, undefined, {'/tmp': uploadDir});
+  const handle = reactor.init('YQBi,,');
+  assert.ok(handle);
+  assert.deepEqual(reactor.eval(handle, `
+    [$a,$b]=$__gphp_paths;
+    echo bin2hex(file_get_contents($a)), filesize($b), is_uploaded_file($b),
+         move_uploaded_file($a, '/tmp/saved'), (int)move_uploaded_file($a, '/tmp/again');
+  `), ok('6100620110'));
+  assert.deepEqual(reactor.close(handle), ok());
+  assert.deepEqual(readdirSync(uploadDir), ['saved']);
+  assert.equal(createReactor().init('/tmp/anything'), 0n);
+} finally {
+  rmSync(uploadDir, {recursive: true, force: true});
+}
+console.log('PHP WASI document, extension, session, memory restore and upload tests passed');

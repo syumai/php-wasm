@@ -119,3 +119,5 @@ extern struct _IO_FILE *php_wasi_tmpfile(void);
 # WASI libc has no process timezone to reload. libmagic still formats
 # timestamps with PHP's normal localtime/gmtime helpers.
 sed -i.bak '/^[[:space:]]*tzset();/d' ext/fileinfo/libmagic/print.c
+# WASI preview1 has no chmod. Keep the private mode on renamed uploads.
+sed -i.bak '/^PHP_FUNCTION(move_uploaded_file)/,/^}/s/^#ifndef PHP_WIN32$/#if !defined(PHP_WIN32) \&\& !defined(__wasi__)/' ext/standard/basic_functions.c

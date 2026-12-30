@@ -40,8 +40,8 @@ function decode(bytes) {
 }
 
 // Low-level reactor API. Handles are local to the originating instance.
-export function createReactor(env = {}, invoke) {
-  const wasi = new WASI({ version: 'preview1', returnOnExit: true, env });
+export function createReactor(env = {}, invoke, preopens = {}) {
+  const wasi = new WASI({ version: 'preview1', returnOnExit: true, env, preopens });
   const imports = wasi.getImportObject();
   imports.gphp = {invoke: ptr => invoke ? invoke(instance.exports.memory, ptr) : -1};
   const instance = new WebAssembly.Instance(mod, imports);
@@ -65,8 +65,8 @@ export function createReactor(env = {}, invoke) {
 
   return {
     memory,
-    init() {
-      const bytes = call(w_0_2, Buffer.alloc(0));
+    init(uploads = '') {
+      const bytes = call(w_0_2, uploads ? sourceField(10, uploads) : Buffer.alloc(0));
       if (!bytes.length) return 0n;
       assert.equal(bytes[0], 8);
       return readVarint(bytes, 1)[0];

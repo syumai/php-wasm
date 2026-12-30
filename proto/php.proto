@@ -28,6 +28,7 @@ message PhpEvalResponse {
 }
 
 message PhpNewRequest {
+  string uploads = 1;
 }
 
 message PhpNewResponse {

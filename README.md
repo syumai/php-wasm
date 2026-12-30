@@ -171,9 +171,20 @@ wasm_init once per instance. There is no CLI _start export.
 
 | Method | Export | Request fields | Result field 1 |
 | --- | --- | --- | --- |
-| php_new | w_0_2 | empty | uint64 handle, zero on failure or if already active |
+| php_new | w_0_2 | optional string uploads (field 1) | uint64 handle, zero on failure or if already active |
 | php_eval | w_0_1 | 1 = uint64 handle, 2 = string source | output frame |
 | php_close | w_0_0 | 1 = uint64 handle | output frame |
+
+For WASI uploads, append a comma after each standard base64 body, including
+empty files. An absent field means no uploads. The host can send up to 20
+bodies. At startup PHP generates temporary names, writes the bytes and
+registers successful files with the SAPI. The adapter reads paths or integer
+upload errors from `$__gphp_paths` in order and unsets it before application
+code. Changing that array cannot register a path. PHP removes unmoved files
+at request shutdown. WASI lacks chmod, so rename preserves private permissions.
+
+Build this ABI from source with `make go` before `make sync-runtime`.
+The older prebuilt reactor ignores field 1.
 
 Treat the result string as binary before decoding. The frame starts with
 two little-endian uint32 values (status and stdout byte length), followed by

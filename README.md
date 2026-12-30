@@ -19,14 +19,14 @@ See [stateful PHP evaluation](#stateful-php-evaluation) for the WASI API and
 
 | File | Produced by | Contents |
 | --- | --- | --- |
-| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (45,500,358 bytes) |
+| `php-wasi.wasm` | `make wasm` | PHP Embed SAPI and the generated service bridge, optimized with Binaryen (49,255,344 bytes) |
 | `proto/php.proto` | `make wasm` | Service definition generated from the embedding API |
 | `build/internal/php.go` | `make generate` | Go service binding |
 | `build/internal/internal/wasm2go/` | `make generate` | Translated interpreter, assembly and compressed initial memory image |
 | `php.wasm`, `loader.mjs` | `make browser` | Separate Emscripten build for the browser |
 
 The repository contains the build recipe and service definition. Run
-`make fetch` to restore missing files from the [browser release](https://github.com/syumai/php-wasm/releases/tag/php-8.6.1-1) or [WASI release](https://github.com/syumai/php-wasm/releases/tag/php-8.6.1-2).
+`make fetch` to restore missing files from the [browser release](https://github.com/syumai/php-wasm/releases/tag/php-8.6.1-1) or [WASI release](https://github.com/syumai/php-wasm/releases/tag/php-8.6.1-3).
 The downloader checks both the archives and their payloads against
 [release.sha256](release.sha256). It preserves existing local builds.
 Run `make test` for both targets or `make fetch-wasi` for WASI alone.
@@ -183,8 +183,7 @@ upload errors from `$__gphp_paths` in order and unsets it before application
 code. Changing that array cannot register a path. PHP removes unmoved files
 at request shutdown. WASI lacks chmod, so rename preserves private permissions.
 
-Build this ABI from source with `make go` before `make sync-runtime`.
-The older prebuilt reactor ignores field 1.
+Use the php-8.6.1-3 reactor or rebuild from source. Earlier releases ignore field 1.
 
 Treat the result string as binary before decoding. The frame starts with
 two little-endian uint32 values (status and stdout byte length), followed by

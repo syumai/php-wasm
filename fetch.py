@@ -8,7 +8,7 @@ import tarfile
 import tempfile
 
 RELEASE = "https://github.com/syumai/php-wasm/releases/download"
-TAGS = {"wasi": "php-8.6.1-2", "browser": "php-8.6.1-1"}
+TAGS = {"wasi": "php-8.6.1-3", "browser": "php-8.6.1-1"}
 FILES = {"wasi": ["php-wasi.wasm"], "browser": ["php.wasm", "loader.mjs"]}
 
 

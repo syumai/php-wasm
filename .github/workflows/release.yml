@@ -49,4 +49,4 @@ jobs:
         run: |
           cp "$BUNDLE" build/release/php_wasm2go.sigstore.json
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "PHP wasm2go $GITHUB_REF_NAME" \
-            --notes "Go translation of the PHP 8.6.1 WASI reactor from php-8.6.1-1. Includes runtime license texts and a signed SHA-256 manifest. See the WASI release for sources." build/release/php_wasm2go.*
+            --notes "Go translation of the PHP 8.6.1 WASI reactor from php-8.6.1-3 with SAPI upload registration. Includes runtime license texts and a signed SHA-256 manifest. See the WASI release for sources." build/release/php_wasm2go.*
